@@ -30,6 +30,7 @@ export const patchTransactionSchema = z
   .object({
     paid: z.boolean(),
     reimbursed: z.boolean(),
+    estimated: z.boolean(),
     description: text(),
     amount: moneySchema,
     categoryId: id,
@@ -48,6 +49,15 @@ export const patchPlanSchema = z
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
+
+export const advancePlanSchema = z.object({
+  /** Quantas parcelas futuras serão adiantadas (as últimas do parcelamento). */
+  count: z.number().int().min(1, 'Informe quantas parcelas'),
+  /** Quanto você paga agora por elas (pode ter desconto). */
+  totalAmount: moneySchema,
+  /** Mês em que o pagamento entra na lista. */
+  referenceMonth: monthSchema,
+});
 
 export const resetMonthSchema = z.object({
   month: monthSchema,
@@ -78,6 +88,7 @@ export const createRecurringSchema = z
     amount: moneySchema,
     startMonth: monthSchema,
     endMonth: monthSchema.nullable().optional(),
+    variable: z.boolean().optional(),
     categoryId: id,
     paymentMethodId: id,
   })
@@ -98,6 +109,10 @@ export const reimburseSchema = z.object({
 });
 
 export const nameSchema = z.object({ name: text(80) });
+export const patchNameSchema = z
+  .object({ name: text(80), thirdParty: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
 
 export const createUserSchema = z.object({
   name: text(80),

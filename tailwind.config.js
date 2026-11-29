@@ -17,6 +17,7 @@ module.exports = {
         ink: c('ink'),
         muted: c('muted'),
         faint: c('faint'),
+        accent: c('accent'),
         primary: c('primary'),
         'on-primary': c('on-primary'),
         ok: c('ok'),

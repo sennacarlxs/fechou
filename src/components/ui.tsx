@@ -55,7 +55,7 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={`flex-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
-            value === o.value ? 'border-line bg-surface text-ink' : 'border-transparent text-muted hover:text-ink'
+            value === o.value ? 'border-accent/30 bg-accent/15 text-ink' : 'border-transparent text-muted hover:text-ink'
           }`}
         >
           {o.label}

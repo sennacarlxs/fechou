@@ -13,7 +13,7 @@ type Mode = 'avulsa' | 'parcelada' | 'recorrente';
 const HINTS: Record<Mode, string> = {
   avulsa: 'Uma compra única, em um mês.',
   parcelada: 'Compra parcelada ou empréstimo: o app cria todas as parcelas de uma vez. Para empréstimo, escolha a origem "Empréstimo".',
-  recorrente: 'Assinaturas e contas fixas: cobradas todo mês até você encerrar.',
+  recorrente: 'Assinaturas e contas fixas (internet, plano de saúde, luz): entram todo mês até você encerrar.',
 };
 
 export function NewExpensePage() {
@@ -33,6 +33,7 @@ export function NewExpensePage() {
   const [total, setTotal] = useState('2');
   const [current, setCurrent] = useState('1');
   const [endMonth, setEndMonth] = useState('');
+  const [variable, setVariable] = useState(false);
   const [newOrigin, setNewOrigin] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -67,7 +68,7 @@ export function NewExpensePage() {
     } else {
       await api('/recurring-items', {
         method: 'POST',
-        body: { ...base, amount: value, startMonth: monthInputToApi(month), endMonth: endMonth ? monthInputToApi(endMonth) : null },
+        body: { ...base, amount: value, startMonth: monthInputToApi(month), endMonth: endMonth ? monthInputToApi(endMonth) : null, variable },
       });
     }
   });
@@ -139,9 +140,18 @@ export function NewExpensePage() {
           </div>
         )}
         {mode === 'recorrente' && (
-          <div>
-            <label className="label" htmlFor="end">Termina em (opcional)</label>
-            <input id="end" className="input" type="month" value={endMonth} onChange={(e) => setEndMonth(e.target.value)} />
+          <div className="space-y-3">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-white" checked={variable} onChange={(e) => setVariable(e.target.checked)} />
+              <span>
+                O valor muda todo mês (ex.: luz)
+                <span className="block text-muted">Informe uma média. Todo mês a conta aparece como "valor estimado" até você corrigir.</span>
+              </span>
+            </label>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted">Tem data para terminar?</summary>
+              <input id="end" aria-label="Termina em" className="input mt-2" type="month" value={endMonth} onChange={(e) => setEndMonth(e.target.value)} />
+            </details>
           </div>
         )}
 
@@ -161,12 +171,13 @@ export function NewExpensePage() {
         </div>
 
         {owner && (
-          <div className="rounded-xl bg-raised p-3">
-            <label className="label !mb-2" htmlFor="new-origin">Não achou a origem? Crie uma (ex.: Empréstimo, Pix, Boleto)</label>
-            <div className="flex gap-2">
+          <details className="text-sm">
+            <summary className="cursor-pointer text-muted">Não achou a origem? Criar nova (ex.: Empréstimo, Boleto)</summary>
+            <div className="mt-2 flex gap-2">
               <input
                 id="new-origin"
-                className="input !py-2"
+                aria-label="Nome da nova origem"
+                className="input"
                 value={newOrigin}
                 onChange={(e) => setNewOrigin(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), createOrigin())}
@@ -177,10 +188,10 @@ export function NewExpensePage() {
               </button>
             </div>
             {addOrigin.error && <p role="alert" className="mt-2 text-sm text-danger">{errorMessage(addOrigin.error)}</p>}
-          </div>
+          </details>
         )}
 
-        {mode !== 'recorrente' && (
+        {mode !== 'recorrente' && (!owner || (users.data?.length ?? 0) > 1) && (
           <div>
             <label className="label" htmlFor="person">De quem é a compra</label>
             {owner ? (

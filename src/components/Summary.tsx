@@ -3,7 +3,7 @@ import { formatBRL } from '../lib/format';
 export function Summary({ total, paid, pending, caption }: { total: number; paid: number; pending: number; caption?: string }) {
   const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
   return (
-    <section className="card p-5" aria-label="Resumo do mês">
+    <section className="card border-accent/25 bg-gradient-to-br from-accent/10 via-surface to-surface p-5" aria-label="Resumo do mês">
       <p className="text-sm text-muted">{caption ?? 'Total do mês'}</p>
       <p className="mt-1 text-4xl font-semibold tracking-tight">{formatBRL(total)}</p>
       <div

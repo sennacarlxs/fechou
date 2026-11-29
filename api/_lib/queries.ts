@@ -26,8 +26,10 @@ export const txFields = {
   categoryName: categories.name,
   paymentMethodId: transactions.paymentMethodId,
   paymentMethodName: paymentMethods.name,
+  paymentMethodThirdParty: paymentMethods.thirdParty,
   paid: transactions.paid,
   reimbursed: transactions.reimbursed,
+  estimated: transactions.estimated,
 };
 
 /** SELECT de transações já com os joins necessários para o DTO. */

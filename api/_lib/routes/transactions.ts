@@ -61,7 +61,12 @@ export const transactionRoutes: Route[] = [
       if (patch.paid !== undefined) set.paid = patch.paid;
       if (patch.reimbursed !== undefined) set.reimbursed = patch.reimbursed;
       if (patch.description !== undefined) set.description = patch.description;
-      if (patch.amount !== undefined) set.amount = patch.amount.toFixed(2);
+      if (patch.amount !== undefined) {
+        set.amount = patch.amount.toFixed(2);
+        // informar um valor diferente confirma a conta: deixa de ser estimativa
+        if (Math.round(Number(existing.amount) * 100) !== Math.round(patch.amount * 100)) set.estimated = false;
+      }
+      if (patch.estimated !== undefined) set.estimated = patch.estimated;
       if (patch.categoryId !== undefined) set.categoryId = patch.categoryId;
       if (patch.paymentMethodId !== undefined) set.paymentMethodId = patch.paymentMethodId;
       await getDb().update(transactions).set(set).where(eq(transactions.id, params.id));

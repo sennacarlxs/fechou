@@ -6,12 +6,12 @@ import { monthLabelShort } from '../../shared/months';
 
 // Mesmo matiz por tipo; o que é de outras pessoas fica mais apagado.
 const SERIES = [
-  { key: 'mineParcela', name: 'Parcelas (eu)', color: '#f4f4f5', opacity: 1 },
-  { key: 'mineRecorrente', name: 'Recorrentes (eu)', color: '#7dd3fc', opacity: 1 },
-  { key: 'mineAvulso', name: 'Avulsos (eu)', color: '#fcd34d', opacity: 1 },
-  { key: 'othersParcela', name: 'Parcelas (outros)', color: '#f4f4f5', opacity: 0.4 },
-  { key: 'othersRecorrente', name: 'Recorrentes (outros)', color: '#7dd3fc', opacity: 0.4 },
-  { key: 'othersAvulso', name: 'Avulsos (outros)', color: '#fcd34d', opacity: 0.4 },
+  { key: 'mineParcela', name: 'Parcelas (eu)', color: '#8c96ff', opacity: 1 },
+  { key: 'mineRecorrente', name: 'Recorrentes (eu)', color: '#5cc8f2', opacity: 1 },
+  { key: 'mineAvulso', name: 'Avulsos (eu)', color: '#f7be50', opacity: 1 },
+  { key: 'othersParcela', name: 'Parcelas (outros)', color: '#8c96ff', opacity: 0.4 },
+  { key: 'othersRecorrente', name: 'Recorrentes (outros)', color: '#5cc8f2', opacity: 0.4 },
+  { key: 'othersAvulso', name: 'Avulsos (outros)', color: '#f7be50', opacity: 0.4 },
 ] as const;
 
 export function ProjectionPage() {

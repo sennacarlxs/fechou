@@ -6,6 +6,7 @@ import { useMonth, usePlans } from '../lib/queries';
 import { currentMonth } from '../../shared/months';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
+import { InvoiceDates } from '../components/InvoiceDates';
 import { TransactionGroups } from '../components/TransactionGroups';
 import { ExportButtons } from '../components/ExportButtons';
 import { ErrorNote } from '../components/ui';
@@ -26,6 +27,7 @@ export function MemberHomePage() {
       {data && (
         <>
           <Summary {...data.totals} caption="Minhas compras no mês" />
+          <InvoiceDates month={month} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <ExportButtons input={{ month, filterLabel: user!.name, transactions: data.transactions, owed: [] }} />
             <Link to="/nova" className="btn">

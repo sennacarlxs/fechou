@@ -11,6 +11,8 @@ export interface UserDTO {
 export interface NamedDTO {
   id: string;
   name: string;
+  /** Só para origens: é de terceiros? */
+  thirdParty?: boolean;
 }
 
 export interface TransactionDTO {
@@ -30,8 +32,12 @@ export interface TransactionDTO {
   categoryName: string;
   paymentMethodId: string;
   paymentMethodName: string;
+  /** Origem de terceiros: fica de fora das contas do dono, salvo se filtrada. */
+  paymentMethodThirdParty: boolean;
   paid: boolean;
   reimbursed: boolean;
+  /** Valor ainda estimado (conta que muda todo mês, como a luz). */
+  estimated: boolean;
 }
 
 export interface MonthResponse {
@@ -74,6 +80,7 @@ export interface RecurringDTO {
   categoryName: string;
   paymentMethodId: string;
   paymentMethodName: string;
+  variable: boolean;
 }
 
 export interface KindTotals {

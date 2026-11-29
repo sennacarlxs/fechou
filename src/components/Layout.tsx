@@ -1,13 +1,20 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { BarChart3, CalendarDays, Home, Layers, LogOut, Moon, PlusCircle, Settings, Sun, Wallet } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/theme';
+import { useCategories, usePaymentMethods, useUsers } from '../lib/queries';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const { dark, toggle } = useTheme();
   const owner = user?.role === 'owner';
+  const busy = useIsFetching() + useIsMutating() > 0;
+  // Pré-carrega as listas usadas nos formulários, para os campos abrirem na hora.
+  useCategories();
+  usePaymentMethods();
+  useUsers(owner);
 
   const items = owner
     ? [
@@ -26,10 +33,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const top = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
-      isActive ? 'bg-raised text-ink' : 'text-muted hover:text-ink'
+      isActive ? 'bg-accent/15 text-accent' : 'text-muted hover:text-ink'
     }`;
   const bottom = ({ isActive }: { isActive: boolean }) =>
-    `flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition ${isActive ? 'text-ink' : 'text-faint'}`;
+    `flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition ${isActive ? 'text-accent' : 'text-faint'}`;
 
   return (
     <div className="min-h-screen pb-24 md:pb-10">
@@ -54,6 +61,15 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+
+      <div
+        className={`pointer-events-none fixed inset-x-0 top-0 z-40 h-0.5 overflow-hidden transition-opacity ${busy ? 'opacity-100' : 'opacity-0'}`}
+        role="progressbar"
+        aria-label="Carregando"
+        aria-hidden={!busy}
+      >
+        <div className="h-full w-1/3 bg-accent" style={{ animation: 'busy-bar 1s ease-in-out infinite' }} />
+      </div>
 
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">{children}</main>
 

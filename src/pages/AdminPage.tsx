@@ -35,7 +35,8 @@ export function AdminPage() {
           queryKey="payment-methods"
           useList={usePaymentMethods}
           noun="origem"
-          help="De onde sai o pagamento: cartões, empréstimo, Pix, boleto…"
+          help={'De onde sai o pagamento: cartões, Pix, débito, empréstimo… Marque "de terceiros" nas origens que não são suas (ex.: empréstimo de outra pessoa): elas ficam fora das suas contas, a não ser que você filtre por elas.'}
+          thirdPartyToggle
         />
       )}
       {tab === 'usuarios' && <UsersAdmin />}
@@ -50,17 +51,21 @@ function NameCrud({
   useList,
   noun,
   help,
+  thirdPartyToggle,
 }: {
   base: string;
   queryKey: string;
   useList: () => { data?: NamedDTO[] };
   noun: string;
   help: string;
+  /** Mostra a opção "é de terceiros" em cada item (origens). */
+  thirdPartyToggle?: boolean;
 }) {
   const { data } = useList();
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const create = useApiMutation((n: string) => api(base, { method: 'POST', body: { name: n } }), [queryKey]);
+  const setThird = useApiMutation((v: { id: string; thirdParty: boolean }) => api(`${base}/${v.id}`, { method: 'PATCH', body: { thirdParty: v.thirdParty } }), [queryKey]);
   const rename = useApiMutation((v: { id: string; name: string }) => api(`${base}/${v.id}`, { method: 'PATCH', body: { name: v.name } }), [queryKey]);
   const remove = useApiMutation((id: string) => api(`${base}/${id}`, { method: 'DELETE' }), [queryKey]);
 
@@ -76,7 +81,7 @@ function NameCrud({
         <input className="input" placeholder={`Nova ${noun}`} aria-label={`Nome da nova ${noun}`} value={name} onChange={(e) => setName(e.target.value)} required />
         <button className="btn shrink-0" disabled={create.isPending}>Adicionar</button>
       </form>
-      <ErrorNote error={create.error ?? rename.error ?? remove.error} />
+      <ErrorNote error={create.error ?? rename.error ?? remove.error ?? setThird.error} />
       <ul className="card divide-y divide-line overflow-hidden">
         {data?.map((i) => (
           <li key={i.id} className="flex items-center gap-2 px-4 py-3">
@@ -94,7 +99,21 @@ function NameCrud({
               </form>
             ) : (
               <>
-                <span className="flex-1">{i.name}</span>
+                <span className="flex-1">
+                  {i.name}
+                  {thirdPartyToggle && (
+                    <label className="mt-0.5 flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        className="h-3.5 w-3.5 accent-white"
+                        checked={Boolean(i.thirdParty)}
+                        disabled={setThird.isPending}
+                        onChange={(e) => setThird.mutate({ id: i.id, thirdParty: e.target.checked })}
+                      />
+                      É de terceiros (fora das minhas contas)
+                    </label>
+                  )}
+                </span>
                 <button className="icon-btn" aria-label={`Renomear ${i.name}`} onClick={() => setEditing({ id: i.id, name: i.name })}><Pencil size={16} /></button>
                 <button className="icon-btn hover:!text-danger" aria-label={`Excluir ${i.name}`} onClick={() => confirm(`Excluir "${i.name}"? Só é possível se nenhum lançamento usar.`) && remove.mutate(i.id)}><Trash2 size={16} /></button>
               </>
@@ -181,7 +200,7 @@ function RecurringAdmin() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{r.description} <span className="chip ml-1">{r.categoryName}</span></p>
                 <p className="text-sm text-muted">
-                  {formatBRL(r.amount)}/mês · desde {monthLabelShort(r.startMonth)}
+                  {r.variable ? 'média de ' : ''}{formatBRL(r.amount)}/mês · desde {monthLabelShort(r.startMonth)}
                   {r.endMonth ? ` · ${active ? 'até' : 'encerrada em'} ${monthLabelShort(r.endMonth)}` : ''}
                 </p>
               </div>

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Check, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiMutation } from '../lib/queries';
 import { formatBRL, sumMoney } from '../lib/format';
 import { ErrorNote } from './ui';
 import { DeleteTransactionDialog, EditTransactionModal } from './TransactionModals';
-import type { TransactionDTO } from '../../shared/types';
+import type { MonthResponse, TransactionDTO } from '../../shared/types';
 
 interface Props {
   transactions: TransactionDTO[];
@@ -17,12 +18,39 @@ interface Props {
   emptyText?: string;
 }
 
+// Cores suaves e combinando entre si, uma por categoria (sempre a mesma para o mesmo nome).
+const CATEGORY_COLORS = ['#8c96ff', '#50dca5', '#f7be50', '#ff787d', '#5cc8f2', '#c58cff', '#ff9f6b', '#7ee081'];
+function categoryColor(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CATEGORY_COLORS[h % CATEGORY_COLORS.length];
+}
+
 export function TransactionGroups({ transactions, isOwner, currentUserId, showOrigin = false, emptyText }: Props) {
   const [editing, setEditing] = useState<TransactionDTO | null>(null);
   const [deleting, setDeleting] = useState<TransactionDTO | null>(null);
-  const toggle = useApiMutation((v: { id: string; body: Record<string, boolean> }) =>
-    api(`/transactions/${v.id}`, { method: 'PATCH', body: v.body }),
-  );
+  const qc = useQueryClient();
+  // Marcar como pago/devolvido aparece na hora na tela; se o servidor recusar, volta ao que era.
+  const toggle = useMutation({
+    mutationFn: (v: { id: string; body: Record<string, boolean> }) => api(`/transactions/${v.id}`, { method: 'PATCH', body: v.body }),
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: ['month'] });
+      const snapshot = qc.getQueriesData<MonthResponse>({ queryKey: ['month'] });
+      qc.setQueriesData<MonthResponse>({ queryKey: ['month'] }, (old) => {
+        if (!old) return old;
+        const list = old.transactions.map((t) => (t.id === v.id ? { ...t, ...v.body } : t));
+        const cents = (x: number) => Math.round(x * 100);
+        const total = list.reduce((s, t) => s + cents(t.amount), 0);
+        const paid = list.filter((t) => t.paid).reduce((s, t) => s + cents(t.amount), 0);
+        return { ...old, transactions: list, totals: { total: total / 100, paid: paid / 100, pending: (total - paid) / 100 } };
+      });
+      return { snapshot };
+    },
+    onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: () => {
+      for (const key of ['month', 'plans', 'projection', 'money']) qc.invalidateQueries({ queryKey: [key] });
+    },
+  });
 
   // A origem principal do mês (a mais usada) não precisa de etiqueta; só as diferentes (ex.: Empréstimo).
   const mainOrigin = useMemo(() => {
@@ -52,7 +80,10 @@ export function TransactionGroups({ transactions, isOwner, currentUserId, showOr
       {groups.map((g) => (
         <section key={g.name} aria-label={g.name}>
           <header className="mb-1.5 flex items-baseline justify-between px-1">
-            <h3 className="text-sm font-semibold">{g.name}</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: categoryColor(g.name) }} aria-hidden />
+              {g.name}
+            </h3>
             <span className="text-sm text-muted">{formatBRL(g.total)}</span>
           </header>
           <ul className="card divide-y divide-line overflow-hidden">
@@ -62,10 +93,9 @@ export function TransactionGroups({ transactions, isOwner, currentUserId, showOr
                   role="checkbox"
                   aria-checked={t.paid}
                   aria-label={`${t.paid ? 'Desmarcar' : 'Marcar'} ${t.description} como pago`}
-                  disabled={toggle.isPending}
                   onClick={() => toggle.mutate({ id: t.id, body: { paid: !t.paid } })}
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition ${
-                    t.paid ? 'border-ok bg-ok text-black' : 'border-faint text-transparent hover:border-ink'
+                    t.paid ? 'border-ok bg-ok text-bg' : 'border-faint text-transparent hover:border-ink'
                   }`}
                 >
                   <Check size={15} strokeWidth={3.5} />
@@ -80,12 +110,12 @@ export function TransactionGroups({ transactions, isOwner, currentUserId, showOr
                       </span>
                     )}
                     {t.kind === 'recorrente' && <span className="chip">mensal</span>}
+                    {t.estimated && <span className="chip !bg-warn/15 !text-warn">valor estimado</span>}
                     {showOrigin && t.paymentMethodId !== mainOrigin && <span className="chip">{t.paymentMethodName}</span>}
                     {isOwner && t.userId !== currentUserId && <span className="chip !bg-warn/15 !text-warn">{t.userName}</span>}
                     {isOwner && t.userRole === 'member' && (
                       <button
                         className={`chip transition hover:opacity-80 ${t.reimbursed ? '!bg-ok/15 !text-ok' : '!bg-warn/15 !text-warn'}`}
-                        disabled={toggle.isPending}
                         onClick={() => toggle.mutate({ id: t.id, body: { reimbursed: !t.reimbursed } })}
                       >
                         {t.reimbursed ? 'devolvido' : 'a receber'}

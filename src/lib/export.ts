@@ -38,6 +38,7 @@ export function buildMonthText({ month, filterLabel, transactions, owed }: Expor
   const lines: string[] = [];
   lines.push(`Fechou · ${cap(monthLabelLong(month))}`);
   lines.push(`Mostrando: ${filterLabel}`);
+  lines.push(`Fatura: fecha dia 04/${month.slice(5, 7)}, vence dia 11/${month.slice(5, 7)}`);
   lines.push('');
   lines.push(`Total: ${money(t.total)}`);
   lines.push(`Pago: ${money(t.paid)}`);

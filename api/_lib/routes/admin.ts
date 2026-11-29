@@ -3,7 +3,7 @@ import { getDb } from '../db';
 import { categories, paymentMethods, users } from '../schema';
 import { HttpError, parse, type Route } from '../http';
 import { hashPassword } from '../auth';
-import { createUserSchema, nameSchema, updateUserSchema } from '../../../shared/schemas';
+import { createUserSchema, nameSchema, patchNameSchema, updateUserSchema } from '../../../shared/schemas';
 
 /** CRUD simples para tabelas com (id, name). Leitura: qualquer usuário logado; escrita: só o dono. */
 function nameCrud(base: string, table: typeof categories | typeof paymentMethods, label: string): Route[] {
@@ -32,8 +32,12 @@ function nameCrud(base: string, table: typeof categories | typeof paymentMethods
       path: `${base}/:id`,
       auth: 'owner',
       async handler({ params, body }) {
-        const { name } = parse(nameSchema, body);
-        const [item] = await getDb().update(table).set({ name }).where(eq(table.id, params.id)).returning();
+        const patch = parse(patchNameSchema, body);
+        const set: { name?: string; thirdParty?: boolean } = {};
+        if (patch.name !== undefined) set.name = patch.name;
+        if (patch.thirdParty !== undefined && table === paymentMethods) set.thirdParty = patch.thirdParty;
+        if (Object.keys(set).length === 0) throw new HttpError(400, 'Nada para atualizar');
+        const [item] = await getDb().update(table).set(set).where(eq(table.id, params.id)).returning();
         if (!item) throw new HttpError(404, `${label} não encontrado(a)`);
         return { item };
       },

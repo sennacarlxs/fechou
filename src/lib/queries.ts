@@ -29,10 +29,11 @@ export const useProjection = () =>
   useQuery({ queryKey: ['projection'], queryFn: () => api<ProjectionResponse>('/projection') });
 
 export const useCategories = () =>
-  useQuery({ queryKey: ['categories'], queryFn: () => api<{ items: NamedDTO[] }>('/categories').then((r) => r.items) });
+  useQuery({ staleTime: 5 * 60_000, queryKey: ['categories'], queryFn: () => api<{ items: NamedDTO[] }>('/categories').then((r) => r.items) });
 
 export const usePaymentMethods = () =>
   useQuery({
+    staleTime: 5 * 60_000,
     queryKey: ['payment-methods'],
     queryFn: () => api<{ items: NamedDTO[] }>('/payment-methods').then((r) => r.items),
   });
@@ -41,6 +42,7 @@ export const useUsers = (enabled: boolean) =>
   useQuery({
     queryKey: ['users'],
     enabled,
+    staleTime: 5 * 60_000,
     queryFn: () => api<{ users: UserDTO[] }>('/users').then((r) => r.users),
   });
 

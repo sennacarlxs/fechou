@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, SlidersHorizontal } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, useMonth, usePaymentMethods, useUsers } from '../lib/queries';
@@ -8,6 +8,8 @@ import { formatBRL, sumMoney } from '../lib/format';
 import { currentMonth, monthLabelLong } from '../../shared/months';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
+import { InvoiceDates } from '../components/InvoiceDates';
+import { LeftoverCard } from '../components/LeftoverCard';
 import { TransactionGroups } from '../components/TransactionGroups';
 import { ExportButtons } from '../components/ExportButtons';
 import { ErrorNote, Modal, Segmented } from '../components/ui';
@@ -18,10 +20,11 @@ type Status = 'all' | 'open' | 'paid';
 export function MonthPage() {
   const { user } = useAuth();
   const [month, setMonth] = useState(currentMonth());
-  const [person, setPerson] = useState('all');
+  const [person, setPerson] = useState('me');
   const [origin, setOrigin] = useState('all');
   const [status, setStatus] = useState<Status>('all');
   const [resetOpen, setResetOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const users = useUsers(true);
   const origins = usePaymentMethods();
@@ -32,23 +35,33 @@ export function MonthPage() {
 
   const members = (users.data ?? []).filter((u) => u.role === 'member');
   const personOptions = [
-    { value: 'all', label: 'Todos' },
     { value: 'me', label: 'Eu' },
     ...members.map((m) => ({ value: m.id, label: m.name })),
+    { value: 'all', label: 'Todos' },
   ];
   const originOptions = [{ value: 'all', label: 'Todas' }, ...(origins.data ?? []).map((o) => ({ value: o.id, label: o.name }))];
   const hasManyOrigins = (origins.data?.length ?? 0) > 1;
 
   // Filtros de origem e situação são feitos na tela; o filtro de pessoa vem do servidor.
+  // Origens de terceiros (ex.: empréstimo de outra pessoa) só aparecem quando você filtra por elas.
   const visible = useMemo<TransactionDTO[]>(
     () =>
       (data?.transactions ?? []).filter(
-        (t) => (origin === 'all' || t.paymentMethodId === origin) && (status === 'all' || (status === 'paid') === t.paid),
+        (t) =>
+          (origin === 'all' ? !t.paymentMethodThirdParty : t.paymentMethodId === origin) &&
+          (status === 'all' || (status === 'paid') === t.paid),
       ),
     [data, origin, status],
   );
+  const hiddenThirdParty = origin === 'all' ? (data?.transactions ?? []).filter((t) => t.paymentMethodThirdParty).length : 0;
   const total = sumMoney(visible.map((t) => t.amount));
   const paid = sumMoney(visible.filter((t) => t.paid).map((t) => t.amount));
+
+  const activeFilters = [
+    person !== 'me' ? { label: personOptions.find((p) => p.value === person)?.label ?? '' } : null,
+    origin !== 'all' ? { label: originOptions.find((o) => o.value === origin)?.label ?? '' } : null,
+    status !== 'all' ? { label: status === 'paid' ? 'Pagas' : 'Pendentes' } : null,
+  ].filter((f): f is { label: string } => Boolean(f));
 
   const filterLabel = [
     personOptions.find((p) => p.value === person)?.label ?? 'Todos',
@@ -62,19 +75,30 @@ export function MonthPage() {
     <>
       <MonthPicker month={month} onChange={setMonth} />
 
-      <div className="space-y-2.5">
-        <Segmented label="Pessoa" value={person} options={personOptions} onChange={setPerson} />
-        {hasManyOrigins && <Segmented label="Origem" value={origin} options={originOptions} onChange={setOrigin} />}
-        <Segmented
-          label="Situação"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: 'all', label: 'Todas' },
-            { value: 'open', label: 'Pendentes' },
-            { value: 'paid', label: 'Pagas' },
-          ]}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn-ghost" onClick={() => setFiltersOpen(true)}>
+          <SlidersHorizontal size={16} /> Filtros
+          {activeFilters.length > 0 && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-on-primary">
+              {activeFilters.length}
+            </span>
+          )}
+        </button>
+        {activeFilters.map((f) => (
+          <span key={f.label} className="chip !bg-accent/15 !text-accent">{f.label}</span>
+        ))}
+        {activeFilters.length > 0 && (
+          <button
+            className="text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
+            onClick={() => {
+              setPerson('me');
+              setOrigin('all');
+              setStatus('all');
+            }}
+          >
+            Limpar
+          </button>
+        )}
       </div>
 
       <ErrorNote error={error} />
@@ -83,8 +107,15 @@ export function MonthPage() {
       {data && (
         <>
           <Summary total={total} paid={paid} pending={Math.round((total - paid) * 100) / 100} />
+          {hiddenThirdParty > 0 && (
+            <p className="px-1 text-sm text-muted">
+              {hiddenThirdParty} {hiddenThirdParty === 1 ? 'lançamento de terceiros está' : 'lançamentos de terceiros estão'} fora das suas contas. Para ver, use Filtros → Origem.
+            </p>
+          )}
+          <InvoiceDates month={month} />
+          <LeftoverCard month={month} />
 
-          {data.owed && data.owed.byUser.length > 0 && (
+          {person !== 'me' && data.owed && data.owed.byUser.length > 0 && (
             <div className="space-y-2">
               {data.owed.byUser.map((o) => (
                 <div key={o.userId} className="card flex items-center justify-between gap-3 border-warn/40 p-4">
@@ -148,6 +179,50 @@ export function MonthPage() {
             />
           )}
         </>
+      )}
+      {filtersOpen && (
+        <Modal title="Filtros" onClose={() => setFiltersOpen(false)}>
+          <div className="space-y-4">
+            <div>
+              <p className="label">Pessoa</p>
+              <Segmented label="Pessoa" value={person} options={personOptions} onChange={setPerson} />
+            </div>
+            {hasManyOrigins && (
+              <div>
+                <p className="label">Origem</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Origem">
+                  {originOptions.map((o) => (
+                    <button
+                      key={o.value}
+                      role="radio"
+                      aria-checked={origin === o.value}
+                      onClick={() => setOrigin(o.value)}
+                      className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+                        origin === o.value ? 'border-accent/40 bg-accent/15 text-accent' : 'border-line text-muted hover:text-ink'
+                      }`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div>
+              <p className="label">Situação</p>
+              <Segmented
+                label="Situação"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: 'all', label: 'Todas' },
+                  { value: 'open', label: 'Pendentes' },
+                  { value: 'paid', label: 'Pagas' },
+                ]}
+              />
+            </div>
+            <button className="btn w-full" onClick={() => setFiltersOpen(false)}>Ver resultado</button>
+          </div>
+        </Modal>
       )}
     </>
   );

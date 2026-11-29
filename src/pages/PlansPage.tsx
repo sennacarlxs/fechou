@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { FastForward, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, usePaymentMethods, usePlans } from '../lib/queries';
-import { formatBRL, sumMoney } from '../lib/format';
-import { monthLabelShort } from '../../shared/months';
+import { apiToMonthInput, formatBRL, monthInputToApi, parseMoney, sumMoney } from '../lib/format';
+import { currentMonth, monthLabelShort } from '../../shared/months';
 import { ErrorNote, Modal, PageTitle, Segmented } from '../components/ui';
 import { EditPlanModal } from '../components/TransactionModals';
 import type { PlanDTO } from '../../shared/types';
@@ -16,12 +16,14 @@ export function PlanCard({
   showOrigin,
   onEdit,
   onDelete,
+  onAdvance,
 }: {
   plan: PlanDTO;
   showOwner: boolean;
   showOrigin?: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
+  onAdvance?: () => void;
 }) {
   const pct = Math.round((plan.currentInstallment / plan.totalInstallments) * 100);
   return (
@@ -36,6 +38,11 @@ export function PlanCard({
           </div>
         </div>
         <div className="flex shrink-0 items-center">
+          {onAdvance && (
+            <button className="icon-btn !h-8 !w-8" onClick={onAdvance} aria-label={`Adiantar parcelas de ${plan.description}`} title="Adiantar parcelas">
+              <FastForward size={15} />
+            </button>
+          )}
           {onEdit && (
             <button className="icon-btn !h-8 !w-8" onClick={onEdit} aria-label={`Editar ${plan.description}`}>
               <Pencil size={15} />
@@ -64,7 +71,7 @@ export function PlanCard({
         aria-valuemax={100}
         aria-label={`${plan.description}: ${plan.currentInstallment} de ${plan.totalInstallments}`}
       >
-        <div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-3 flex items-baseline justify-between text-sm">
         <span className="text-muted">Termina em {monthLabelShort(plan.lastMonth)}</span>
@@ -84,6 +91,7 @@ export function PlansPage() {
   const [origin, setOrigin] = useState('all');
   const [editing, setEditing] = useState<PlanDTO | null>(null);
   const [deleting, setDeleting] = useState<PlanDTO | null>(null);
+  const [advancing, setAdvancing] = useState<PlanDTO | null>(null);
   const remove = useApiMutation((id: string) => api(`/installment-plans/${id}`, { method: 'DELETE' }));
 
   const hasManyOrigins = (origins.data?.length ?? 0) > 1;
@@ -136,12 +144,14 @@ export function PlansPage() {
                 showOrigin={hasManyOrigins}
                 onEdit={owner ? () => setEditing(p) : undefined}
                 onDelete={owner ? () => setDeleting(p) : undefined}
+                onAdvance={owner && futureCount(p) > 0 ? () => setAdvancing(p) : undefined}
               />
             ))}
           </div>
         </>
       )}
 
+      {advancing && <AdvanceModal plan={advancing} onClose={() => setAdvancing(null)} />}
       {editing && <EditPlanModal plan={editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <Modal title={`Excluir "${deleting.description}"?`} onClose={() => setDeleting(null)}>
@@ -160,5 +170,73 @@ export function PlansPage() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Parcelas que ainda não chegaram (depois do mês atual). */
+function futureCount(p: PlanDTO): number {
+  return p.currentInstallment > 0 ? p.totalInstallments - p.currentInstallment : p.totalInstallments - 1;
+}
+
+function AdvanceModal({ plan, onClose }: { plan: PlanDTO; onClose: () => void }) {
+  const max = futureCount(plan);
+  const [count, setCount] = useState('1');
+  const [amount, setAmount] = useState('');
+  const [month, setMonth] = useState(apiToMonthInput(currentMonth()));
+  const [localError, setLocalError] = useState('');
+  const n = Math.min(Math.max(parseInt(count, 10) || 0, 0), max);
+  const full = Math.round(n * plan.installmentAmount * 100) / 100;
+  const save = useApiMutation((body: Record<string, unknown>) =>
+    api(`/installment-plans/${plan.id}/advance`, { method: 'POST', body }),
+  );
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const value = amount.trim() ? parseMoney(amount) : full;
+    if (n < 1) return setLocalError('Informe quantas parcelas.');
+    if (Number.isNaN(value) || value <= 0) return setLocalError('Informe um valor válido, ex.: 450,00');
+    setLocalError('');
+    save.mutate({ count: n, totalAmount: value, referenceMonth: monthInputToApi(month) }, { onSuccess: onClose });
+  }
+
+  return (
+    <Modal title={`Adiantar "${plan.description}"`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-muted">
+          Faltam {max} parcelas futuras. As últimas que você adiantar saem do parcelamento e viram um pagamento só, no mês que você escolher.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="adv-count">Quantas parcelas</label>
+            <input id="adv-count" className="input" type="number" min={1} max={max} value={count} onChange={(e) => setCount(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="adv-month">Pagar em</label>
+            <input id="adv-month" className="input" type="month" value={month} onChange={(e) => setMonth(e.target.value)} required />
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="adv-amount">Valor que você vai pagar (R$)</label>
+          <input
+            id="adv-amount"
+            className="input"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={full > 0 ? full.toFixed(2).replace('.', ',') : '0,00'}
+          />
+          <p className="mt-1.5 text-xs text-faint">Deixe em branco para o valor cheio ({formatBRL(full)}). Se teve desconto, informe o valor final.</p>
+        </div>
+        {(localError || save.error) && (
+          <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger">
+            {localError || (save.error as Error).message}
+          </p>
+        )}
+        <div className="flex gap-2">
+          <button type="button" className="btn-ghost flex-1" onClick={onClose}>Cancelar</button>
+          <button className="btn flex-1" disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Adiantar'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

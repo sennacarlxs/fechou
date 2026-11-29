@@ -33,6 +33,8 @@ export const categories = pgTable('categories', {
 export const paymentMethods = pgTable('payment_methods', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
+  // origem de terceiros (ex.: empréstimo de outra pessoa): fica fora das minhas contas por padrão
+  thirdParty: boolean('third_party').notNull().default(false),
 });
 
 export const installmentPlans = pgTable('installment_plans', {
@@ -55,6 +57,8 @@ export const recurringItems = pgTable('recurring_items', {
   endMonth: date('end_month', { mode: 'string' }),
   categoryId: uuid('category_id').notNull().references(() => categories.id),
   paymentMethodId: uuid('payment_method_id').notNull().references(() => paymentMethods.id),
+  // valor muda todo mês (ex.: luz): as cobranças nascem como "estimadas"
+  variable: boolean('variable').notNull().default(false),
 });
 
 export const transactions = pgTable(
@@ -80,6 +84,8 @@ export const transactions = pgTable(
     paid: boolean('paid').notNull().default(false),
     // irmão já devolveu o valor ao dono (só faz sentido para compras do membro)
     reimbursed: boolean('reimbursed').notNull().default(false),
+    // valor ainda é uma estimativa (conta variável); vira false quando o valor real é informado
+    estimated: boolean('estimated').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

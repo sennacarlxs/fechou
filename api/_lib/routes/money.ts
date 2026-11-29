@@ -27,7 +27,14 @@ export async function getMoney(userId: string, month: string): Promise<MoneyResp
       .select({ name: paymentMethods.name, total: sql<string>`sum(${transactions.amount})` })
       .from(transactions)
       .innerJoin(paymentMethods, eq(transactions.paymentMethodId, paymentMethods.id))
-      .where(and(eq(transactions.userId, userId), eq(transactions.referenceMonth, month)))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.referenceMonth, month),
+          // origens de terceiros (ex.: empréstimo de outra pessoa) não entram nas minhas contas
+          eq(paymentMethods.thirdParty, false),
+        ),
+      )
       .groupBy(paymentMethods.name)
       .orderBy(desc(sql`sum(${transactions.amount})`)),
   ]);

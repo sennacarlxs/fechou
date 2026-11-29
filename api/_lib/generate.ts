@@ -63,6 +63,7 @@ export interface NewRecurring {
   amount: number;
   startMonth: string;
   endMonth: string | null;
+  variable?: boolean;
   categoryId: string;
   paymentMethodId: string;
 }
@@ -76,6 +77,7 @@ export async function createRecurringItem(db: Db, r: NewRecurring, currentMonth:
       amount: money(r.amount),
       startMonth: r.startMonth,
       endMonth: r.endMonth,
+      variable: r.variable ?? false,
       categoryId: r.categoryId,
       paymentMethodId: r.paymentMethodId,
     })
@@ -112,6 +114,7 @@ export async function generateRecurring(db: Db, month: string, itemId?: string):
         recurringItemId: i.id,
         categoryId: i.categoryId,
         paymentMethodId: i.paymentMethodId,
+        estimated: i.variable,
       })),
     )
     .onConflictDoNothing()
