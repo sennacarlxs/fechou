@@ -1,38 +1,53 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, useCategories, usePaymentMethods, useUsers } from '../lib/queries';
 import { apiToMonthInput, monthInputToApi, parseMoney } from '../lib/format';
 import { currentMonth } from '../../shared/months';
+import { PageTitle, Segmented } from '../components/ui';
+import type { NamedDTO } from '../../shared/types';
 
 type Mode = 'avulsa' | 'parcelada' | 'recorrente';
+
+const HINTS: Record<Mode, string> = {
+  avulsa: 'Uma compra única, em um mês.',
+  parcelada: 'Compra parcelada ou empréstimo: o app cria todas as parcelas de uma vez. Para empréstimo, escolha a origem "Empréstimo".',
+  recorrente: 'Assinaturas e contas fixas: cobradas todo mês até você encerrar.',
+};
 
 export function NewExpensePage() {
   const { user } = useAuth();
   const owner = user!.role === 'owner';
   const categories = useCategories();
-  const cards = usePaymentMethods();
+  const origins = usePaymentMethods();
   const users = useUsers(owner);
 
   const [mode, setMode] = useState<Mode>('avulsa');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [cardId, setCardId] = useState('');
+  const [originId, setOriginId] = useState('');
   const [person, setPerson] = useState(user!.id);
   const [month, setMonth] = useState(apiToMonthInput(currentMonth()));
   const [total, setTotal] = useState('2');
   const [current, setCurrent] = useState('1');
   const [endMonth, setEndMonth] = useState('');
+  const [newOrigin, setNewOrigin] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const catId = categoryId || categories.data?.[0]?.id || '';
+  const payId = originId || origins.data?.[0]?.id || '';
+
+  const addOrigin = useApiMutation(
+    (name: string) => api<{ item: NamedDTO }>('/payment-methods', { method: 'POST', body: { name } }),
+    ['payment-methods'],
+  );
   const save = useApiMutation(async () => {
     const value = parseMoney(amount);
     if (!description.trim()) throw new Error('Informe a descrição');
     if (Number.isNaN(value) || value <= 0) throw new Error('Informe um valor válido, ex.: 59,90');
-    const catId = categoryId || categories.data?.[0]?.id;
-    const payId = cardId || cards.data?.[0]?.id;
-    if (!catId || !payId) throw new Error('Cadastre uma categoria e um cartão na tela Admin primeiro');
+    if (!catId || !payId) throw new Error('Cadastre uma categoria e uma origem em Ajustes primeiro');
     const base = { description: description.trim(), categoryId: catId, paymentMethodId: payId };
     const userId = owner ? person : undefined;
     if (mode === 'avulsa') {
@@ -62,11 +77,22 @@ export function NewExpensePage() {
     setMessage(null);
     save.mutate(undefined, {
       onSuccess: () => {
-        setMessage({ ok: true, text: 'Despesa salva!' });
+        setMessage({ ok: true, text: mode === 'parcelada' ? `Parcelamento salvo: ${total} parcelas criadas.` : 'Despesa salva.' });
         setDescription('');
         setAmount('');
       },
       onError: (err) => setMessage({ ok: false, text: errorMessage(err) }),
+    });
+  }
+
+  function createOrigin() {
+    const name = newOrigin.trim();
+    if (!name) return;
+    addOrigin.mutate(name, {
+      onSuccess: (res) => {
+        setOriginId((res as { item: NamedDTO }).item.id);
+        setNewOrigin('');
+      },
     });
   }
 
@@ -78,28 +104,18 @@ export function NewExpensePage() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-lg space-y-4">
-      <h1 className="text-lg font-bold">Nova despesa</h1>
-      <div className="flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800/70">
-        {modes.map((m) => (
-          <button
-            type="button"
-            key={m.value}
-            onClick={() => setMode(m.value)}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium ${mode === m.value ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+      <PageTitle>Nova despesa</PageTitle>
+      <Segmented label="Tipo de despesa" value={mode} options={modes} onChange={setMode} />
+      <p className="px-1 text-sm text-muted">{HINTS[mode]}</p>
 
-      <div className="card space-y-4">
+      <div className="card space-y-4 p-4">
         <div>
           <label className="label" htmlFor="desc">Descrição</label>
           <input id="desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="Ex.: Mercado" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label" htmlFor="amount">{mode === 'parcelada' ? 'Valor da parcela' : 'Valor'} (R$)</label>
+            <label className="label" htmlFor="amount">{mode === 'parcelada' ? 'Valor da parcela (R$)' : 'Valor (R$)'}</label>
             <input id="amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
           </div>
           <div>
@@ -129,20 +145,40 @@ export function NewExpensePage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="cat">Categoria</label>
-            <select id="cat" className="input" value={categoryId || categories.data?.[0]?.id || ''} onChange={(e) => setCategoryId(e.target.value)}>
+            <select id="cat" className="input" value={catId} onChange={(e) => setCategoryId(e.target.value)}>
               {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="label" htmlFor="card">Cartão</label>
-            <select id="card" className="input" value={cardId || cards.data?.[0]?.id || ''} onChange={(e) => setCardId(e.target.value)}>
-              {cards.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <label className="label" htmlFor="origin">Origem</label>
+            <select id="origin" className="input" value={payId} onChange={(e) => setOriginId(e.target.value)}>
+              {origins.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
         </div>
+
+        {owner && (
+          <div className="rounded-xl bg-raised p-3">
+            <label className="label !mb-2" htmlFor="new-origin">Não achou a origem? Crie uma (ex.: Empréstimo, Pix, Boleto)</label>
+            <div className="flex gap-2">
+              <input
+                id="new-origin"
+                className="input !py-2"
+                value={newOrigin}
+                onChange={(e) => setNewOrigin(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), createOrigin())}
+                placeholder="Nome da origem"
+              />
+              <button type="button" className="btn-ghost shrink-0" onClick={createOrigin} disabled={addOrigin.isPending || !newOrigin.trim()}>
+                Criar
+              </button>
+            </div>
+            {addOrigin.error && <p role="alert" className="mt-2 text-sm text-danger">{errorMessage(addOrigin.error)}</p>}
+          </div>
+        )}
 
         {mode !== 'recorrente' && (
           <div>
@@ -160,11 +196,19 @@ export function NewExpensePage() {
       </div>
 
       {message && (
-        <p role="status" className={`rounded-xl p-3 text-sm ${message.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'}`}>
-          {message.text}
+        <p
+          role="status"
+          className={`rounded-xl border px-3 py-2.5 text-sm ${message.ok ? 'border-ok/30 bg-ok/10 text-ok' : 'border-danger/30 bg-danger/10 text-danger'}`}
+        >
+          {message.text}{' '}
+          {message.ok && (
+            <Link to={user!.role === 'owner' ? '/mes' : '/minha-home'} className="underline">
+              Ver no mês
+            </Link>
+          )}
         </p>
       )}
-      <button className="btn w-full" disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar despesa'}</button>
+      <button className="btn w-full py-3" disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar despesa'}</button>
     </form>
   );
 }

@@ -93,3 +93,31 @@ export const transactions = pgTable(
       .where(sql`${t.installmentPlanId} is not null`),
   ],
 );
+
+// Entradas de dinheiro do mês (salário, extras). Só o dono usa.
+export const incomeEntries = pgTable(
+  'income_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    description: text('description').notNull(),
+    amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+    referenceMonth: date('reference_month', { mode: 'string' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('income_user_month_idx').on(t.userId, t.referenceMonth)],
+);
+
+// Valores investidos no mês.
+export const investments = pgTable(
+  'investments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    description: text('description').notNull(),
+    amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+    referenceMonth: date('reference_month', { mode: 'string' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('investments_user_month_idx').on(t.userId, t.referenceMonth)],
+);

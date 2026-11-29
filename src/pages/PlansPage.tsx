@@ -1,44 +1,78 @@
-import { Trash2 } from 'lucide-react';
-import { api, errorMessage } from '../lib/api';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useApiMutation, usePlans } from '../lib/queries';
-import { formatBRL } from '../lib/format';
+import { useApiMutation, usePaymentMethods, usePlans } from '../lib/queries';
+import { formatBRL, sumMoney } from '../lib/format';
 import { monthLabelShort } from '../../shared/months';
+import { ErrorNote, Modal, PageTitle, Segmented } from '../components/ui';
+import { EditPlanModal } from '../components/TransactionModals';
 import type { PlanDTO } from '../../shared/types';
 
-export function PlanCard({ plan, showOwner, onDelete }: { plan: PlanDTO; showOwner: boolean; onDelete?: () => void }) {
+export function PlanCard({
+  plan,
+  showOwner,
+  showOrigin,
+  onEdit,
+  onDelete,
+}: {
+  plan: PlanDTO;
+  showOwner: boolean;
+  showOrigin?: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
   const pct = Math.round((plan.currentInstallment / plan.totalInstallments) * 100);
   return (
-    <div className="card">
+    <article className="card p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-semibold">{plan.description}</p>
-          <p className="text-xs text-slate-500">
-            {plan.categoryName} · termina em {monthLabelShort(plan.lastMonth)}
-            {showOwner && <span className="badge ml-1.5">{plan.userName}</span>}
-          </p>
+          <h3 className="truncate font-semibold">{plan.description}</h3>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="chip">{plan.categoryName}</span>
+            {showOrigin && <span className="chip">{plan.paymentMethodName}</span>}
+            {showOwner && <span className="chip !bg-warn/15 !text-warn">{plan.userName}</span>}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-emerald-100 px-2 py-1 text-sm font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            {plan.currentInstallment}/{plan.totalInstallments}
-          </span>
+        <div className="flex shrink-0 items-center">
+          {onEdit && (
+            <button className="icon-btn !h-8 !w-8" onClick={onEdit} aria-label={`Editar ${plan.description}`}>
+              <Pencil size={15} />
+            </button>
+          )}
           {onDelete && (
-            <button className="text-slate-400 hover:text-red-600" onClick={onDelete} aria-label={`Excluir ${plan.description}`}>
-              <Trash2 size={16} />
+            <button className="icon-btn !h-8 !w-8 hover:!text-danger" onClick={onDelete} aria-label={`Excluir ${plan.description}`}>
+              <Trash2 size={15} />
             </button>
           )}
         </div>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+
+      <div className="mt-4 flex items-baseline justify-between">
+        <p className="text-2xl font-semibold tracking-tight">
+          {plan.currentInstallment}
+          <span className="text-base font-normal text-muted"> de {plan.totalInstallments} parcelas</span>
+        </p>
+        <p className="text-sm text-muted">{formatBRL(plan.installmentAmount)}/mês</p>
       </div>
-      <div className="mt-3 flex justify-between text-sm">
-        <span className="text-slate-500">{formatBRL(plan.installmentAmount)} / mês</span>
+      <div
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${plan.description}: ${plan.currentInstallment} de ${plan.totalInstallments}`}
+      >
+        <div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-3 flex items-baseline justify-between text-sm">
+        <span className="text-muted">Termina em {monthLabelShort(plan.lastMonth)}</span>
         <span>
-          Falta pagar <strong className="tabular-nums">{formatBRL(plan.remaining)}</strong>
+          Falta <strong className="font-semibold">{formatBRL(plan.remaining)}</strong>
         </span>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -46,34 +80,85 @@ export function PlansPage() {
   const { user } = useAuth();
   const owner = user?.role === 'owner';
   const { data, isLoading, error } = usePlans('all');
+  const origins = usePaymentMethods();
+  const [origin, setOrigin] = useState('all');
+  const [editing, setEditing] = useState<PlanDTO | null>(null);
+  const [deleting, setDeleting] = useState<PlanDTO | null>(null);
   const remove = useApiMutation((id: string) => api(`/installment-plans/${id}`, { method: 'DELETE' }));
-  const total = (data ?? []).reduce((s, p) => s + Math.round(p.remaining * 100), 0) / 100;
+
+  const hasManyOrigins = (origins.data?.length ?? 0) > 1;
+  const list = (data ?? []).filter((p) => origin === 'all' || p.paymentMethodId === origin);
+  const total = sumMoney(list.map((p) => p.remaining));
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-bold">Parcelamentos</h1>
-      {error && <p className="card text-red-600">{errorMessage(error)}</p>}
-      {isLoading && <p className="text-center text-slate-500">Carregando…</p>}
+    <>
+      <PageTitle
+        aside={
+          <Link to="/nova" className="btn">
+            <Plus size={16} /> Novo
+          </Link>
+        }
+      >
+        Parcelamentos
+      </PageTitle>
+      <ErrorNote error={error} />
+      {isLoading && <p className="py-8 text-center text-muted">Carregando…</p>}
+
+      {hasManyOrigins && (
+        <Segmented
+          label="Origem"
+          value={origin}
+          onChange={setOrigin}
+          options={[{ value: 'all', label: 'Todas' }, ...(origins.data ?? []).map((o) => ({ value: o.id, label: o.name }))]}
+        />
+      )}
+
       {data && (
         <>
-          <div className="card">
-            <p className="text-sm text-slate-500">Falta pagar no total ({data.length} planos ativos)</p>
-            <p className="text-3xl font-bold tabular-nums">{formatBRL(total)}</p>
-          </div>
-          {remove.error && <p className="text-sm text-red-600">{errorMessage(remove.error)}</p>}
-          {data.length === 0 && <p className="card text-slate-500">Nenhum parcelamento ativo.</p>}
+          <section className="card p-5">
+            <p className="text-sm text-muted">Falta pagar no total · {list.length} {list.length === 1 ? 'plano ativo' : 'planos ativos'}</p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight">{formatBRL(total)}</p>
+          </section>
+
+          {list.length === 0 && (
+            <div className="card px-4 py-10 text-center">
+              <p className="font-medium">Nenhum parcelamento ativo.</p>
+              <p className="mt-1 text-sm text-muted">Compras parceladas e empréstimos aparecem aqui.</p>
+            </div>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-2">
-            {data.map((p) => (
+            {list.map((p) => (
               <PlanCard
                 key={p.id}
                 plan={p}
                 showOwner={owner && p.userId !== user!.id}
-                onDelete={owner ? () => confirm(`Excluir "${p.description}" e todas as parcelas?`) && remove.mutate(p.id) : undefined}
+                showOrigin={hasManyOrigins}
+                onEdit={owner ? () => setEditing(p) : undefined}
+                onDelete={owner ? () => setDeleting(p) : undefined}
               />
             ))}
           </div>
         </>
       )}
-    </div>
+
+      {editing && <EditPlanModal plan={editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <Modal title={`Excluir "${deleting.description}"?`} onClose={() => setDeleting(null)}>
+          <div className="space-y-3">
+            <p className="text-sm text-muted">
+              Todas as {deleting.totalInstallments} parcelas (inclusive as dos meses anteriores) serão apagadas. Isto não pode ser desfeito.
+            </p>
+            <ErrorNote error={remove.error} />
+            <div className="flex gap-2">
+              <button className="btn-ghost flex-1" onClick={() => setDeleting(null)}>Cancelar</button>
+              <button className="btn-danger flex-1" disabled={remove.isPending} onClick={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}>
+                {remove.isPending ? 'Excluindo…' : 'Excluir parcelamento'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }

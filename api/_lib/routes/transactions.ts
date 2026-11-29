@@ -53,7 +53,11 @@ export const transactionRoutes: Route[] = [
       if (patch.reimbursed !== undefined && existing.userRole !== 'member') {
         throw new HttpError(400, 'Devolução só faz sentido para compras de membros');
       }
+      if (patch.referenceMonth !== undefined && existing.kind === 'parcela') {
+        throw new HttpError(400, 'Parcelas não mudam de mês. Exclua e recadastre o parcelamento.');
+      }
       const set: Partial<typeof transactions.$inferInsert> = {};
+      if (patch.referenceMonth !== undefined) set.referenceMonth = patch.referenceMonth;
       if (patch.paid !== undefined) set.paid = patch.paid;
       if (patch.reimbursed !== undefined) set.reimbursed = patch.reimbursed;
       if (patch.description !== undefined) set.description = patch.description;

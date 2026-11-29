@@ -1,77 +1,208 @@
-import { useState } from 'react';
-import { api, errorMessage } from '../lib/api';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useApiMutation, useMonth, useUsers } from '../lib/queries';
-import { formatBRL } from '../lib/format';
-import { currentMonth } from '../../shared/months';
+import { useApiMutation, useMonth, usePaymentMethods, useUsers } from '../lib/queries';
+import { formatBRL, sumMoney } from '../lib/format';
+import { currentMonth, monthLabelLong } from '../../shared/months';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
 import { TransactionGroups } from '../components/TransactionGroups';
+import { ExportButtons } from '../components/ExportButtons';
+import { ErrorNote, Modal, Segmented } from '../components/ui';
+import type { TransactionDTO } from '../../shared/types';
+
+type Status = 'all' | 'open' | 'paid';
 
 export function MonthPage() {
   const { user } = useAuth();
   const [month, setMonth] = useState(currentMonth());
   const [person, setPerson] = useState('all');
+  const [origin, setOrigin] = useState('all');
+  const [status, setStatus] = useState<Status>('all');
+  const [resetOpen, setResetOpen] = useState(false);
+
   const users = useUsers(true);
+  const origins = usePaymentMethods();
   const { data, isLoading, error } = useMonth(month, person);
   const reimburse = useApiMutation((v: { userId: string }) =>
     api('/reimburse', { method: 'POST', body: { userId: v.userId, month, reimbursed: true } }),
   );
 
   const members = (users.data ?? []).filter((u) => u.role === 'member');
-  const filters = [
+  const personOptions = [
     { value: 'all', label: 'Todos' },
     { value: 'me', label: 'Eu' },
     ...members.map((m) => ({ value: m.id, label: m.name })),
   ];
+  const originOptions = [{ value: 'all', label: 'Todas' }, ...(origins.data ?? []).map((o) => ({ value: o.id, label: o.name }))];
+  const hasManyOrigins = (origins.data?.length ?? 0) > 1;
+
+  // Filtros de origem e situação são feitos na tela; o filtro de pessoa vem do servidor.
+  const visible = useMemo<TransactionDTO[]>(
+    () =>
+      (data?.transactions ?? []).filter(
+        (t) => (origin === 'all' || t.paymentMethodId === origin) && (status === 'all' || (status === 'paid') === t.paid),
+      ),
+    [data, origin, status],
+  );
+  const total = sumMoney(visible.map((t) => t.amount));
+  const paid = sumMoney(visible.filter((t) => t.paid).map((t) => t.amount));
+
+  const filterLabel = [
+    personOptions.find((p) => p.value === person)?.label ?? 'Todos',
+    hasManyOrigins && origin !== 'all' ? originOptions.find((o) => o.value === origin)?.label : null,
+    status !== 'all' ? (status === 'paid' ? 'Pagas' : 'Pendentes') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <div className="space-y-4">
+    <>
       <MonthPicker month={month} onChange={setMonth} />
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800/70" role="tablist">
-        {filters.map((f) => (
-          <button
-            key={f.value}
-            role="tab"
-            aria-selected={person === f.value}
-            onClick={() => setPerson(f.value)}
-            className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              person === f.value ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="space-y-2.5">
+        <Segmented label="Pessoa" value={person} options={personOptions} onChange={setPerson} />
+        {hasManyOrigins && <Segmented label="Origem" value={origin} options={originOptions} onChange={setOrigin} />}
+        <Segmented
+          label="Situação"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: 'all', label: 'Todas' },
+            { value: 'open', label: 'Pendentes' },
+            { value: 'paid', label: 'Pagas' },
+          ]}
+        />
       </div>
 
-      {error && <p className="card text-red-600">{errorMessage(error)}</p>}
-      {isLoading && <p className="text-center text-slate-500">Carregando…</p>}
+      <ErrorNote error={error} />
+      {isLoading && <p className="py-8 text-center text-muted">Carregando…</p>}
 
       {data && (
         <>
-          <Summary {...data.totals} />
+          <Summary total={total} paid={paid} pending={Math.round((total - paid) * 100) / 100} />
 
-          {data.owed && data.owed.byUser.length > 0 ? (
-            data.owed.byUser.map((o) => (
-              <div key={o.userId} className="card flex items-center justify-between gap-3 border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40">
-                <div>
-                  <p className="text-sm text-amber-800 dark:text-amber-300">{o.name} deve este mês</p>
-                  <p className="text-2xl font-bold tabular-nums">{formatBRL(o.amount)}</p>
+          {data.owed && data.owed.byUser.length > 0 && (
+            <div className="space-y-2">
+              {data.owed.byUser.map((o) => (
+                <div key={o.userId} className="card flex items-center justify-between gap-3 border-warn/40 p-4">
+                  <div>
+                    <p className="text-sm text-warn">{o.name} deve este mês</p>
+                    <p className="text-2xl font-semibold tracking-tight">{formatBRL(o.amount)}</p>
+                  </div>
+                  <button className="btn" disabled={reimburse.isPending} onClick={() => reimburse.mutate({ userId: o.userId })}>
+                    Marcar como devolvido
+                  </button>
                 </div>
-                <button className="btn" disabled={reimburse.isPending} onClick={() => reimburse.mutate({ userId: o.userId })}>
-                  Marcar como devolvido
-                </button>
-              </div>
-            ))
-          ) : (
-            data.owed && <div className="card text-sm text-slate-500">Nada pendente de devolução neste mês. 🎉</div>
+              ))}
+              <ErrorNote error={reimburse.error} />
+            </div>
           )}
-          {reimburse.error && <p className="text-sm text-red-600">{errorMessage(reimburse.error)}</p>}
+          {data.owed && data.owed.byUser.length === 0 && (data.transactions.some((t) => t.userRole === 'member')) && (
+            <p className="card px-4 py-3 text-sm text-ok">Tudo que foi comprado por outras pessoas neste mês já foi devolvido.</p>
+          )}
 
-          <TransactionGroups transactions={data.transactions} isOwner currentUserId={user!.id} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ExportButtons
+              input={{
+                month,
+                filterLabel,
+                transactions: visible,
+                owed: (data.owed?.byUser ?? []).map((o) => ({ name: o.name, amount: o.amount })),
+              }}
+            />
+            <Link to="/nova" className="btn">
+              <Plus size={16} /> Nova despesa
+            </Link>
+          </div>
+
+          <TransactionGroups
+            transactions={visible}
+            isOwner
+            currentUserId={user!.id}
+            showOrigin={hasManyOrigins}
+            emptyText={data.transactions.length ? 'Nada com esses filtros.' : `Nenhuma cobrança em ${monthLabelLong(month)}.`}
+          />
+
+          {data.transactions.length > 0 && (
+            <section className="card border-danger/30 p-4" aria-label="Refazer o mês">
+              <h2 className="font-semibold">Refazer este mês do zero</h2>
+              <p className="mt-1 text-sm text-muted">
+                Apaga todas as cobranças de {monthLabelLong(month)} para você cadastrar de novo. Útil quando algo foi lançado errado.
+              </p>
+              <button className="btn-danger mt-3" onClick={() => setResetOpen(true)}>
+                Refazer {monthLabelLong(month)}…
+              </button>
+            </section>
+          )}
+
+          {resetOpen && (
+            <ResetMonthDialog
+              month={month}
+              personId={person === 'all' ? undefined : person === 'me' ? user!.id : person}
+              personLabel={personOptions.find((p) => p.value === person)?.label ?? 'Todos'}
+              transactions={data.transactions}
+              onClose={() => setResetOpen(false)}
+            />
+          )}
         </>
       )}
-    </div>
+    </>
+  );
+}
+
+function ResetMonthDialog({
+  month,
+  personId,
+  personLabel,
+  transactions,
+  onClose,
+}: {
+  month: string;
+  personId?: string;
+  personLabel: string;
+  transactions: TransactionDTO[];
+  onClose: () => void;
+}) {
+  const [typed, setTyped] = useState('');
+  const plans = new Set(transactions.map((t) => t.installmentPlanId).filter(Boolean)).size;
+  const reset = useApiMutation((v: void) => {
+    void v;
+    return api('/month/reset', { method: 'POST', body: { month, userId: personId } });
+  });
+
+  return (
+    <Modal title={`Refazer ${monthLabelLong(month)}?`} onClose={onClose}>
+      <div className="space-y-4">
+        <div className="rounded-xl bg-raised p-3 text-sm">
+          <p>
+            Serão apagados <strong>{transactions.length} lançamentos</strong> ({personLabel === 'Todos' ? 'de todas as pessoas' : `de ${personLabel}`}).
+          </p>
+          {plans > 0 && (
+            <p className="mt-2 text-warn">
+              {plans} deles {plans === 1 ? 'é uma parcela: o parcelamento inteiro será apagado' : 'são parcelas: os parcelamentos inteiros serão apagados'}, inclusive as parcelas de outros meses.
+            </p>
+          )}
+          <p className="mt-2 text-muted">As assinaturas continuam cadastradas (veja Ajustes → Assinaturas). Isto não pode ser desfeito.</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="confirm">Para confirmar, digite APAGAR</label>
+          <input id="confirm" className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        </div>
+        <ErrorNote error={reset.error} />
+        <div className="flex gap-2">
+          <button className="btn-ghost flex-1" onClick={onClose}>Cancelar</button>
+          <button
+            className="btn-danger flex-1"
+            disabled={typed.trim().toUpperCase() !== 'APAGAR' || reset.isPending}
+            onClick={() => reset.mutate(undefined, { onSuccess: onClose })}
+          >
+            {reset.isPending ? 'Apagando…' : 'Apagar tudo'}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

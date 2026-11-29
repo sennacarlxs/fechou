@@ -1,11 +1,14 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useMonth, usePlans } from '../lib/queries';
 import { currentMonth } from '../../shared/months';
-import { errorMessage } from '../lib/api';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
 import { TransactionGroups } from '../components/TransactionGroups';
+import { ExportButtons } from '../components/ExportButtons';
+import { ErrorNote } from '../components/ui';
 import { PlanCard } from './PlansPage';
 
 // Tudo aqui é filtrado no servidor para o próprio usuário.
@@ -16,15 +19,22 @@ export function MemberHomePage() {
   const plans = usePlans('me');
 
   return (
-    <div className="space-y-4">
+    <>
       <MonthPicker month={month} onChange={setMonth} />
-      {error && <p className="card text-red-600">{errorMessage(error)}</p>}
-      {isLoading && <p className="text-center text-slate-500">Carregando…</p>}
+      <ErrorNote error={error} />
+      {isLoading && <p className="py-8 text-center text-muted">Carregando…</p>}
       {data && (
         <>
-          <Summary {...data.totals} />
-          <section>
-            <h2 className="mb-2 font-semibold">Parcelas ativas</h2>
+          <Summary {...data.totals} caption="Minhas compras no mês" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ExportButtons input={{ month, filterLabel: user!.name, transactions: data.transactions, owed: [] }} />
+            <Link to="/nova" className="btn">
+              <Plus size={16} /> Nova compra
+            </Link>
+          </div>
+
+          <section className="space-y-2">
+            <h2 className="px-1 text-sm font-semibold">Parcelas ativas</h2>
             {plans.data?.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {plans.data.map((p) => (
@@ -32,15 +42,16 @@ export function MemberHomePage() {
                 ))}
               </div>
             ) : (
-              <p className="card text-slate-500">Nenhum parcelamento ativo.</p>
+              <p className="card px-4 py-6 text-center text-muted">Nenhum parcelamento ativo.</p>
             )}
           </section>
-          <section>
-            <h2 className="mb-2 font-semibold">Minhas compras do mês</h2>
+
+          <section className="space-y-2">
+            <h2 className="px-1 text-sm font-semibold">Compras do mês</h2>
             <TransactionGroups transactions={data.transactions} isOwner={false} currentUserId={user!.id} />
           </section>
         </>
       )}
-    </div>
+    </>
   );
 }

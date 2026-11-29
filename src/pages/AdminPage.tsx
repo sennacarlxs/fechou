@@ -1,45 +1,62 @@
 import { useState, type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
-import { api, errorMessage } from '../lib/api';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, useCategories, usePaymentMethods, useRecurring, useUsers } from '../lib/queries';
-import { formatBRL } from '../lib/format';
+import { formatBRL, parseMoney } from '../lib/format';
 import { addMonths, currentMonth, monthLabelShort } from '../../shared/months';
-import type { NamedDTO } from '../../shared/types';
+import { ErrorNote, Modal, PageTitle, Segmented } from '../components/ui';
+import type { NamedDTO, RecurringDTO } from '../../shared/types';
 
-type Tab = 'categorias' | 'cartoes' | 'usuarios' | 'assinaturas';
+type Tab = 'categorias' | 'origens' | 'usuarios' | 'assinaturas';
 
 export function AdminPage() {
-  const [tab, setTab] = useState<Tab>('categorias');
-  const tabs: [Tab, string][] = [
-    ['categorias', 'Categorias'],
-    ['cartoes', 'Cartões'],
-    ['usuarios', 'Usuários'],
-    ['assinaturas', 'Assinaturas'],
-  ];
+  const [tab, setTab] = useState<Tab>('assinaturas');
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-bold">Administração</h1>
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800/70">
-        {tabs.map(([v, l]) => (
-          <button key={v} onClick={() => setTab(v)} className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${tab === v ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {tab === 'categorias' && <NameCrud base="/categories" queryKey="categories" useList={useCategories} label="categoria" />}
-      {tab === 'cartoes' && <NameCrud base="/payment-methods" queryKey="payment-methods" useList={usePaymentMethods} label="cartão" />}
+    <>
+      <PageTitle>Ajustes</PageTitle>
+      <Segmented
+        label="Seção"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'assinaturas', label: 'Assinaturas' },
+          { value: 'categorias', label: 'Categorias' },
+          { value: 'origens', label: 'Origens' },
+          { value: 'usuarios', label: 'Pessoas' },
+        ]}
+      />
+      {tab === 'categorias' && (
+        <NameCrud base="/categories" queryKey="categories" useList={useCategories} noun="categoria" help="Agrupam as despesas na lista do mês." />
+      )}
+      {tab === 'origens' && (
+        <NameCrud
+          base="/payment-methods"
+          queryKey="payment-methods"
+          useList={usePaymentMethods}
+          noun="origem"
+          help="De onde sai o pagamento: cartões, empréstimo, Pix, boleto…"
+        />
+      )}
       {tab === 'usuarios' && <UsersAdmin />}
       {tab === 'assinaturas' && <RecurringAdmin />}
-    </div>
+    </>
   );
 }
 
-function ErrorLine({ error }: { error: unknown }) {
-  return error ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{errorMessage(error)}</p> : null;
-}
-
-function NameCrud({ base, queryKey, useList, label }: { base: string; queryKey: string; useList: () => { data?: NamedDTO[] }; label: string }) {
+function NameCrud({
+  base,
+  queryKey,
+  useList,
+  noun,
+  help,
+}: {
+  base: string;
+  queryKey: string;
+  useList: () => { data?: NamedDTO[] };
+  noun: string;
+  help: string;
+}) {
   const { data } = useList();
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -54,14 +71,15 @@ function NameCrud({ base, queryKey, useList, label }: { base: string; queryKey: 
 
   return (
     <div className="space-y-3">
+      <p className="px-1 text-sm text-muted">{help}</p>
       <form onSubmit={add} className="flex gap-2">
-        <input className="input" placeholder={`Nova ${label}`} value={name} onChange={(e) => setName(e.target.value)} required />
+        <input className="input" placeholder={`Nova ${noun}`} aria-label={`Nome da nova ${noun}`} value={name} onChange={(e) => setName(e.target.value)} required />
         <button className="btn shrink-0" disabled={create.isPending}>Adicionar</button>
       </form>
-      <ErrorLine error={create.error ?? rename.error ?? remove.error} />
-      <ul className="card divide-y divide-slate-100 !p-0 dark:divide-slate-800">
+      <ErrorNote error={create.error ?? rename.error ?? remove.error} />
+      <ul className="card divide-y divide-line overflow-hidden">
         {data?.map((i) => (
-          <li key={i.id} className="flex items-center gap-2 px-4 py-2.5">
+          <li key={i.id} className="flex items-center gap-2 px-4 py-3">
             {editing?.id === i.id ? (
               <form
                 className="flex flex-1 gap-2"
@@ -70,20 +88,20 @@ function NameCrud({ base, queryKey, useList, label }: { base: string; queryKey: 
                   rename.mutate({ id: i.id, name: editing.name }, { onSuccess: () => setEditing(null) });
                 }}
               >
-                <input className="input !py-1.5" autoFocus value={editing.name} onChange={(e) => setEditing({ id: i.id, name: e.target.value })} />
-                <button className="btn !py-1.5">Salvar</button>
-                <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>Cancelar</button>
+                <input className="input !py-2" autoFocus value={editing.name} onChange={(e) => setEditing({ id: i.id, name: e.target.value })} aria-label="Novo nome" />
+                <button className="btn !py-2">Salvar</button>
+                <button type="button" className="btn-ghost !py-2" onClick={() => setEditing(null)}>Cancelar</button>
               </form>
             ) : (
               <>
                 <span className="flex-1">{i.name}</span>
-                <button className="text-slate-400 hover:text-slate-700" aria-label="Renomear" onClick={() => setEditing({ id: i.id, name: i.name })}><Pencil size={16} /></button>
-                <button className="text-slate-400 hover:text-red-600" aria-label="Excluir" onClick={() => confirm(`Excluir "${i.name}"?`) && remove.mutate(i.id)}><Trash2 size={16} /></button>
+                <button className="icon-btn" aria-label={`Renomear ${i.name}`} onClick={() => setEditing({ id: i.id, name: i.name })}><Pencil size={16} /></button>
+                <button className="icon-btn hover:!text-danger" aria-label={`Excluir ${i.name}`} onClick={() => confirm(`Excluir "${i.name}"? Só é possível se nenhum lançamento usar.`) && remove.mutate(i.id)}><Trash2 size={16} /></button>
               </>
             )}
           </li>
         ))}
-        {data?.length === 0 && <li className="px-4 py-3 text-slate-500">Nada cadastrado ainda.</li>}
+        {data?.length === 0 && <li className="px-4 py-6 text-center text-muted">Nada cadastrado ainda.</li>}
       </ul>
     </div>
   );
@@ -99,32 +117,33 @@ function UsersAdmin() {
 
   return (
     <div className="space-y-3">
+      <p className="px-1 text-sm text-muted">Quem pode entrar no app. Membros só veem e cadastram as próprias compras.</p>
       <form
-        className="card grid gap-3 sm:grid-cols-2"
+        className="card grid gap-3 p-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate(form, { onSuccess: () => setForm({ name: '', email: '', password: '', role: 'member' }) });
         }}
       >
-        <input className="input" placeholder="Nome" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input className="input" type="email" placeholder="E-mail" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <input className="input" type="password" placeholder="Senha (mín. 8 caracteres)" required minLength={8} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'member' | 'owner' })}>
+        <input className="input" placeholder="Nome" aria-label="Nome" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className="input" type="email" placeholder="E-mail" aria-label="E-mail" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <input className="input" type="password" placeholder="Senha (mín. 8 caracteres)" aria-label="Senha" required minLength={8} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <select className="input" aria-label="Papel" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'member' | 'owner' })}>
           <option value="member">Membro</option>
           <option value="owner">Dono</option>
         </select>
-        <button className="btn sm:col-span-2" disabled={create.isPending}>Criar usuário</button>
+        <button className="btn sm:col-span-2" disabled={create.isPending}>Adicionar pessoa</button>
       </form>
-      <ErrorLine error={create.error ?? update.error ?? remove.error} />
-      <ul className="card divide-y divide-slate-100 !p-0 dark:divide-slate-800">
+      <ErrorNote error={create.error ?? update.error ?? remove.error} />
+      <ul className="card divide-y divide-line overflow-hidden">
         {data?.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{u.name} <span className="badge">{u.role === 'owner' ? 'dono' : 'membro'}</span></p>
-              <p className="truncate text-sm text-slate-500">{u.email}</p>
+              <p className="font-medium">{u.name} <span className="chip ml-1">{u.role === 'owner' ? 'dono' : 'membro'}</span></p>
+              <p className="truncate text-sm text-muted">{u.email}</p>
             </div>
             <button
-              className="btn-ghost"
+              className="btn-ghost !py-2"
               onClick={() => {
                 const password = prompt(`Nova senha para ${u.name} (mín. 8 caracteres):`);
                 if (password) update.mutate({ id: u.id, body: { password } });
@@ -133,7 +152,7 @@ function UsersAdmin() {
               Redefinir senha
             </button>
             {u.id !== me!.id && (
-              <button className="text-slate-400 hover:text-red-600" aria-label="Excluir" onClick={() => confirm(`Excluir ${u.name}?`) && remove.mutate(u.id)}><Trash2 size={16} /></button>
+              <button className="icon-btn hover:!text-danger" aria-label={`Excluir ${u.name}`} onClick={() => confirm(`Excluir ${u.name}? Só é possível se não tiver lançamentos.`) && remove.mutate(u.id)}><Trash2 size={16} /></button>
             )}
           </li>
         ))}
@@ -144,35 +163,78 @@ function UsersAdmin() {
 
 function RecurringAdmin() {
   const { data } = useRecurring();
+  const [editing, setEditing] = useState<RecurringDTO | null>(null);
   const end = useApiMutation((id: string) => api(`/recurring-items/${id}`, { method: 'PATCH', body: { endMonth: addMonths(currentMonth(), -1) } }));
   const remove = useApiMutation((id: string) => api(`/recurring-items/${id}`, { method: 'DELETE' }));
+
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500">Para criar uma assinatura nova, use <strong>Nova despesa → Recorrente</strong>. As cobranças são geradas todo dia 1.</p>
-      <ErrorLine error={end.error ?? remove.error} />
-      <ul className="card divide-y divide-slate-100 !p-0 dark:divide-slate-800">
+      <p className="px-1 text-sm text-muted">
+        Cobranças fixas de todo mês. Para criar uma, use <strong className="text-ink">Nova despesa → Recorrente</strong>. As cobranças dos meses seguintes são geradas no dia 1.
+      </p>
+      <ErrorNote error={end.error ?? remove.error} />
+      <ul className="card divide-y divide-line overflow-hidden">
         {data?.map((r) => {
           const active = !r.endMonth || r.endMonth >= currentMonth();
           return (
-            <li key={r.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
+            <li key={r.id} className={`flex flex-wrap items-center gap-2 px-4 py-3 ${active ? '' : 'opacity-60'}`}>
               <div className="min-w-0 flex-1">
-                <p className="font-medium">{r.description} <span className="badge">{r.categoryName}</span></p>
-                <p className="text-sm text-slate-500">
+                <p className="font-medium">{r.description} <span className="chip ml-1">{r.categoryName}</span></p>
+                <p className="text-sm text-muted">
                   {formatBRL(r.amount)}/mês · desde {monthLabelShort(r.startMonth)}
-                  {r.endMonth ? ` · até ${monthLabelShort(r.endMonth)}` : ''}
+                  {r.endMonth ? ` · ${active ? 'até' : 'encerrada em'} ${monthLabelShort(r.endMonth)}` : ''}
                 </p>
               </div>
+              <button className="icon-btn" aria-label={`Editar ${r.description}`} onClick={() => setEditing(r)}><Pencil size={16} /></button>
               {active && (
-                <button className="btn-ghost" onClick={() => confirm(`Encerrar "${r.description}" a partir deste mês?`) && end.mutate(r.id)}>
+                <button className="btn-ghost !py-2" onClick={() => confirm(`Encerrar "${r.description}" a partir deste mês?`) && end.mutate(r.id)}>
                   Encerrar
                 </button>
               )}
-              <button className="text-slate-400 hover:text-red-600" aria-label="Remover" onClick={() => confirm(`Remover "${r.description}"? As cobranças já geradas continuam.`) && remove.mutate(r.id)}><Trash2 size={16} /></button>
+              <button className="icon-btn hover:!text-danger" aria-label={`Remover ${r.description}`} onClick={() => confirm(`Remover "${r.description}"? As cobranças já geradas continuam.`) && remove.mutate(r.id)}><Trash2 size={16} /></button>
             </li>
           );
         })}
-        {data?.length === 0 && <li className="px-4 py-3 text-slate-500">Nenhuma assinatura cadastrada.</li>}
+        {data?.length === 0 && <li className="px-4 py-10 text-center text-muted">Nenhuma assinatura cadastrada.</li>}
       </ul>
+      {editing && <EditRecurringModal item={editing} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+function EditRecurringModal({ item, onClose }: { item: RecurringDTO; onClose: () => void }) {
+  const [description, setDescription] = useState(item.description);
+  const [amount, setAmount] = useState(item.amount.toFixed(2).replace('.', ','));
+  const [error, setError] = useState<Error | null>(null);
+  const save = useApiMutation((body: Record<string, unknown>) => api(`/recurring-items/${item.id}`, { method: 'PATCH', body }));
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const value = parseMoney(amount);
+    if (!description.trim()) return setError(new Error('Informe a descrição'));
+    if (Number.isNaN(value) || value <= 0) return setError(new Error('Informe um valor válido, ex.: 53,90'));
+    setError(null);
+    save.mutate({ description: description.trim(), amount: value }, { onSuccess: onClose });
+  }
+
+  return (
+    <Modal title="Editar assinatura" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="label" htmlFor="r-desc">Descrição</label>
+          <input id="r-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="r-amount">Valor mensal (R$)</label>
+          <input id="r-amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <p className="mt-1.5 text-xs text-faint">Vale para as próximas cobranças. As já geradas ficam como estão; edite-as no mês se precisar.</p>
+        </div>
+        <ErrorNote error={error ?? save.error} />
+        <div className="flex gap-2">
+          <button type="button" className="btn-ghost flex-1" onClick={onClose}>Cancelar</button>
+          <button className="btn flex-1" disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

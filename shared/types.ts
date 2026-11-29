@@ -51,7 +51,9 @@ export interface PlanDTO {
   totalInstallments: number;
   firstMonth: string;
   lastMonth: string;
+  categoryId: string;
   categoryName: string;
+  paymentMethodId: string;
   paymentMethodName: string;
   /** Parcela do mês corrente (0 = ainda não começou). */
   currentInstallment: number;
@@ -90,4 +92,20 @@ export interface ProjectionMonth {
 
 export interface ProjectionResponse {
   months: ProjectionMonth[];
+}
+
+export interface MoneyEntryDTO {
+  id: string;
+  description: string;
+  amount: number;
+}
+
+export interface MoneyResponse {
+  month: string;
+  incomes: MoneyEntryDTO[];
+  investments: MoneyEntryDTO[];
+  /** Gastos do dono no mês (todas as origens: cartão, Pix, débito...). */
+  spent: number;
+  spentByOrigin: { name: string; total: number }[];
+  totals: { income: number; invested: number; spent: number; left: number };
 }

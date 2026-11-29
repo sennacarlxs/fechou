@@ -13,3 +13,6 @@ export function parseMoney(input: string): number {
 /** 'YYYY-MM' (input type=month) → 'YYYY-MM-01' */
 export const monthInputToApi = (v: string) => `${v}-01`;
 export const apiToMonthInput = (m: string) => m.slice(0, 7);
+
+/** Soma em centavos (evita erro de ponto flutuante) e devolve em reais. */
+export const sumMoney = (values: number[]) => values.reduce((s, v) => s + Math.round(v * 100), 0) / 100;

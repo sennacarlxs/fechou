@@ -8,11 +8,12 @@ import { ProjectionPage } from './pages/ProjectionPage';
 import { NewExpensePage } from './pages/NewExpensePage';
 import { PlansPage } from './pages/PlansPage';
 import { MemberHomePage } from './pages/MemberHomePage';
+import { MoneyPage } from './pages/MoneyPage';
 import { AdminPage } from './pages/AdminPage';
 
 function RequireAuth() {
   const { user, loading } = useAuth();
-  if (loading) return <div className="p-8 text-center text-slate-500">Carregando…</div>;
+  if (loading) return <div className="p-8 text-center text-muted">Carregando…</div>;
   if (!user) return <Navigate to="/login" replace />;
   return (
     <Layout>
@@ -42,6 +43,7 @@ export function App() {
         <Route element={<RequireRole role="owner" />}>
           <Route path="mes" element={<MonthPage />} />
           <Route path="projecao" element={<ProjectionPage />} />
+          <Route path="salario" element={<MoneyPage />} />
           <Route path="admin" element={<AdminPage />} />
         </Route>
         <Route element={<RequireRole role="member" />}>

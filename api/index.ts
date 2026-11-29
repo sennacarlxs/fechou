@@ -12,6 +12,7 @@ import { planRoutes } from './_lib/routes/plans';
 import { recurringRoutes } from './_lib/routes/recurring';
 import { projectionRoutes } from './_lib/routes/projection';
 import { adminRoutes } from './_lib/routes/admin';
+import { moneyRoutes } from './_lib/routes/money';
 import { cronRoutes } from './_lib/routes/cron';
 
 // Só no desenvolvimento local (vercel dev): garante que a API enxergue o .env.local.
@@ -28,6 +29,7 @@ const routes: Route[] = [
   ...recurringRoutes,
   ...projectionRoutes,
   ...adminRoutes,
+  ...moneyRoutes,
   ...cronRoutes,
 ];
 

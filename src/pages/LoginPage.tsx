@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { errorMessage } from '../lib/api';
+import { ErrorNote } from '../components/ui';
 
 export function LoginPage() {
   const { user, login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to="/" replace />;
@@ -15,11 +15,11 @@ export function LoginPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await login(email, password);
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err instanceof Error ? err : new Error('Algo deu errado.'));
     } finally {
       setBusy(false);
     }
@@ -27,22 +27,23 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-screen place-items-center px-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
-        <div className="text-center">
-          <span className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-emerald-600 text-2xl text-white">✓</span>
-          <h1 className="text-2xl font-bold">Fechou</h1>
-          <p className="text-sm text-slate-500">Controle de finanças pessoais</p>
-        </div>
+      <form onSubmit={submit} className="w-full max-w-sm space-y-5">
         <div>
-          <label className="label" htmlFor="email">E-mail</label>
-          <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <h1 className="text-4xl font-bold tracking-tight">Fechou</h1>
+          <p className="mt-1 text-muted">Entre para ver as contas do mês.</p>
         </div>
-        <div>
-          <label className="label" htmlFor="password">Senha</label>
-          <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div className="card space-y-4 p-4">
+          <div>
+            <label className="label" htmlFor="email">E-mail</label>
+            <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="password">Senha</label>
+            <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <ErrorNote error={error} />
+          <button className="btn w-full py-3" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
         </div>
-        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
-        <button className="btn w-full" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
       </form>
     </div>
   );

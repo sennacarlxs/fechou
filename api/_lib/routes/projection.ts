@@ -62,7 +62,8 @@ export async function getProjection(start: string, count = 12): Promise<Projecti
   const done = new Set(generated.map((g) => `${g.itemId}|${g.month}`));
   for (const item of items) {
     for (const m of months) {
-      if (m < item.startMonth || (item.endMonth && m > item.endMonth)) continue;
+      // o mês inicial é o corrente: ele só tem cobranças reais (geradas ao criar ou pelo cron)
+      if (m <= start || m < item.startMonth || (item.endMonth && m > item.endMonth)) continue;
       if (done.has(`${item.id}|${m}`)) continue;
       const slot = acc.get(m)!;
       (item.role === 'owner' ? slot.mine : slot.others).recorrente += cents(item.amount);

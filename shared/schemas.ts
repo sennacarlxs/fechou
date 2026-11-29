@@ -34,9 +34,26 @@ export const patchTransactionSchema = z
     amount: moneySchema,
     categoryId: id,
     paymentMethodId: id,
+    referenceMonth: monthSchema,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
+
+export const patchPlanSchema = z
+  .object({
+    description: text(),
+    installmentAmount: moneySchema,
+    categoryId: id,
+    paymentMethodId: id,
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
+
+export const resetMonthSchema = z.object({
+  month: monthSchema,
+  /** Se informado, só apaga o que é dessa pessoa. */
+  userId: id.optional(),
+});
 
 export const createPlanSchema = z
   .object({
@@ -103,3 +120,16 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type CreatePlanInput = z.infer<typeof createPlanSchema>;
 export type CreateRecurringInput = z.infer<typeof createRecurringSchema>;
+
+export const moneyEntrySchema = z.object({
+  description: text(),
+  amount: moneySchema,
+  referenceMonth: monthSchema,
+});
+
+export const patchMoneyEntrySchema = z
+  .object({ description: text(), amount: moneySchema })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
+
+export const copyMoneySchema = z.object({ month: monthSchema });

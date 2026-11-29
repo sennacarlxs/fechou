@@ -1,9 +1,9 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../db';
-import { transactions, users } from '../schema';
+import { installmentPlans, transactions, users } from '../schema';
 import { HttpError, parse, type Route } from '../http';
 import { cents, scopeUserId, selectTransactions, toTransactionDTO, num } from '../queries';
-import { monthSchema, reimburseSchema } from '../../../shared/schemas';
+import { monthSchema, reimburseSchema, resetMonthSchema } from '../../../shared/schemas';
 import { currentMonth } from '../../../shared/months';
 import type { MonthResponse } from '../../../shared/types';
 
@@ -70,6 +70,29 @@ export const monthRoutes: Route[] = [
         .where(and(eq(transactions.userId, userId), eq(transactions.referenceMonth, month)))
         .returning({ id: transactions.id });
       return { updated: updated.length };
+    },
+  },
+  {
+    // "Refazer o mês do zero": apaga tudo que cai no mês. Parcelas levam o parcelamento inteiro junto
+    // (todas as outras parcelas dele); avulsas e recorrentes do mês são removidas. Só o dono.
+    method: 'POST',
+    path: '/month/reset',
+    auth: 'owner',
+    async handler({ body }) {
+      const { month, userId } = parse(resetMonthSchema, body);
+      const db = getDb();
+      const scope = and(eq(transactions.referenceMonth, month), userId ? eq(transactions.userId, userId) : undefined);
+      const rows = await db
+        .select({ id: transactions.id, planId: transactions.installmentPlanId })
+        .from(transactions)
+        .where(scope);
+      if (rows.length === 0) return { deletedTransactions: 0, deletedPlans: 0 };
+      const planIds = [...new Set(rows.map((r) => r.planId).filter((x): x is string => !!x))];
+      const queries = [];
+      if (planIds.length) queries.push(db.delete(installmentPlans).where(inArray(installmentPlans.id, planIds)));
+      queries.push(db.delete(transactions).where(scope));
+      await db.batch(queries as [(typeof queries)[number], ...(typeof queries)[number][]]);
+      return { deletedTransactions: rows.length, deletedPlans: planIds.length };
     },
   },
 ];

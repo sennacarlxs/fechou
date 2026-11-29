@@ -4,7 +4,7 @@ import { categories, installmentPlans, paymentMethods, transactions, users } fro
 import { HttpError, parse, type Route } from '../http';
 import { num, resolveTargetUser, scopeUserId } from '../queries';
 import { createInstallmentPlan } from '../generate';
-import { createPlanSchema } from '../../../shared/schemas';
+import { createPlanSchema, patchPlanSchema } from '../../../shared/schemas';
 import { currentMonth, monthDiff } from '../../../shared/months';
 import type { PlanDTO } from '../../../shared/types';
 
@@ -19,7 +19,9 @@ export async function listPlans(userId: string | undefined, today: string): Prom
       totalInstallments: installmentPlans.totalInstallments,
       firstMonth: sql<string>`to_char(${installmentPlans.firstMonth}, 'YYYY-MM-DD')`,
       lastMonth: sql<string>`to_char(max(${transactions.referenceMonth}), 'YYYY-MM-DD')`,
+      categoryId: installmentPlans.categoryId,
       categoryName: categories.name,
+      paymentMethodId: installmentPlans.paymentMethodId,
       paymentMethodName: paymentMethods.name,
       remaining: sql<string>`coalesce(sum(case when ${transactions.paid} = false then ${transactions.amount} else 0 end), 0)`,
       remainingCount: sql<number>`count(*) filter (where ${transactions.paid} = false)::int`,
@@ -82,6 +84,40 @@ export const planRoutes: Route[] = [
         today,
       );
       return { id };
+    },
+  },
+  {
+    // Edita o parcelamento todo: descrição, categoria e origem valem para todas as parcelas;
+    // o novo valor da parcela vale só para as que ainda não foram pagas.
+    method: 'PATCH',
+    path: '/installment-plans/:id',
+    auth: 'owner',
+    async handler({ params, body }) {
+      const patch = parse(patchPlanSchema, body);
+      const db = getDb();
+      const [plan] = await db.select({ id: installmentPlans.id }).from(installmentPlans).where(eq(installmentPlans.id, params.id)).limit(1);
+      if (!plan) throw new HttpError(404, 'Parcelamento não encontrado');
+
+      const planSet: Partial<typeof installmentPlans.$inferInsert> = {};
+      const txSet: Partial<typeof transactions.$inferInsert> = {};
+      if (patch.description !== undefined) (planSet.description = patch.description), (txSet.description = patch.description);
+      if (patch.categoryId !== undefined) (planSet.categoryId = patch.categoryId), (txSet.categoryId = patch.categoryId);
+      if (patch.paymentMethodId !== undefined) (planSet.paymentMethodId = patch.paymentMethodId), (txSet.paymentMethodId = patch.paymentMethodId);
+      if (patch.installmentAmount !== undefined) planSet.installmentAmount = patch.installmentAmount.toFixed(2);
+
+      const queries = [];
+      if (Object.keys(planSet).length) queries.push(db.update(installmentPlans).set(planSet).where(eq(installmentPlans.id, params.id)));
+      if (Object.keys(txSet).length) queries.push(db.update(transactions).set(txSet).where(eq(transactions.installmentPlanId, params.id)));
+      if (patch.installmentAmount !== undefined) {
+        queries.push(
+          db
+            .update(transactions)
+            .set({ amount: patch.installmentAmount.toFixed(2) })
+            .where(and(eq(transactions.installmentPlanId, params.id), eq(transactions.paid, false))),
+        );
+      }
+      await db.batch(queries as [(typeof queries)[number], ...(typeof queries)[number][]]);
+      return { ok: true };
     },
   },
   {

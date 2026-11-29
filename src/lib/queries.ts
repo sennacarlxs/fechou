@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import type {
   MonthResponse,
+  MoneyResponse,
   NamedDTO,
   PlanDTO,
   ProjectionResponse,
@@ -14,6 +15,9 @@ export const useMonth = (month: string, userId: string) =>
     queryKey: ['month', month, userId],
     queryFn: () => api<MonthResponse>(`/month?month=${month}&userId=${userId}`),
   });
+
+export const useMoney = (month: string) =>
+  useQuery({ queryKey: ['money', month], queryFn: () => api<MoneyResponse>(`/money?month=${month}`) });
 
 export const usePlans = (userId = 'all') =>
   useQuery({
@@ -52,7 +56,7 @@ export function useApiMutation<TVars>(fn: (v: TVars) => Promise<unknown>, extraK
   return useMutation({
     mutationFn: fn,
     onSuccess: () => {
-      for (const key of ['month', 'plans', 'projection', 'recurring', ...extraKeys]) {
+      for (const key of ['month', 'plans', 'projection', 'recurring', 'money', ...extraKeys]) {
         qc.invalidateQueries({ queryKey: [key] });
       }
     },
