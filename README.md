@@ -7,7 +7,7 @@ App web de finanças pessoais para o dono e o irmão (membro): toda compra do ir
 ## Estrutura
 
 ```
-api/[...path].ts     função única que roteia toda a API (/api/*)
+api/index.ts         função única que roteia toda a API (/api/*)
 api/_lib/            schema Drizzle, auth, regras de negócio e rotas
 shared/              schemas Zod, tipos e helpers de mês usados por front e back
 src/                 front-end React
