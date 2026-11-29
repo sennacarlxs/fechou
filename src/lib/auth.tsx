@@ -18,7 +18,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return (await api<{ user: UserDTO }>('/auth/me')).user;
+        return (await api<{ user: UserDTO | null }>('/auth/me')).user ?? null;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
         throw e;
@@ -28,14 +28,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
   });
 
+  // Não usar qc.clear(): ele desconecta o observador da query ['me'] e a tela não percebe o login/logout.
+  const resetDataExceptMe = () => qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+
   const login = async (email: string, password: string) => {
     const res = await api<{ user: UserDTO }>('/auth/login', { method: 'POST', body: { email, password } });
-    qc.clear();
+    resetDataExceptMe();
     qc.setQueryData(['me'], res.user);
   };
   const logout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-    qc.clear();
+    resetDataExceptMe();
     qc.setQueryData(['me'], null);
   };
 

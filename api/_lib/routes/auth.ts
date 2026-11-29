@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../db';
 import { users } from '../schema';
-import { checkPassword, clearSessionCookie, setSessionCookie } from '../auth';
+import { checkPassword, clearSessionCookie, getSessionUser, setSessionCookie } from '../auth';
 import { HttpError, parse, type Route } from '../http';
 import { loginSchema } from '../../../shared/schemas';
 
@@ -35,9 +35,10 @@ export const authRoutes: Route[] = [
   {
     method: 'GET',
     path: '/auth/me',
-    auth: 'any',
-    async handler({ user }) {
-      return { user };
+    auth: 'public',
+    // Sem sessão responde 200 com user: null (evita erro 401 no console da tela de login).
+    async handler({ req }) {
+      return { user: await getSessionUser(req) };
     },
   },
 ];
