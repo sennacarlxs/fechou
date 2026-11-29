@@ -2,6 +2,7 @@
 // O vercel.json reescreve /api/* para esta função; req.url mantém o caminho original.
 // Isso evita o limite de funções do plano Hobby e centraliza autenticação e permissões.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { config as loadEnv } from 'dotenv';
 import { getSessionUser } from './_lib/auth';
 import { HttpError, mapDbError, matchRoute, type Route } from './_lib/http';
 import { authRoutes } from './_lib/routes/auth';
@@ -12,6 +13,12 @@ import { recurringRoutes } from './_lib/routes/recurring';
 import { projectionRoutes } from './_lib/routes/projection';
 import { adminRoutes } from './_lib/routes/admin';
 import { cronRoutes } from './_lib/routes/cron';
+
+// Só no desenvolvimento local (vercel dev): garante que a API enxergue o .env.local.
+// Em produção/preview as variáveis vêm da Vercel e este trecho não roda.
+if (process.env.VERCEL_ENV !== 'production' && process.env.VERCEL_ENV !== 'preview') {
+  loadEnv({ path: '.env.local', override: true, quiet: true });
+}
 
 const routes: Route[] = [
   ...authRoutes,
