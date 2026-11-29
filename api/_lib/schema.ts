@@ -1,0 +1,95 @@
+import {
+  pgTable,
+  pgEnum,
+  uuid,
+  text,
+  numeric,
+  date,
+  integer,
+  boolean,
+  timestamp,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+
+export const roleEnum = pgEnum('role', ['owner', 'member']);
+export const kindEnum = pgEnum('transaction_kind', ['avulso', 'parcela', 'recorrente']);
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  role: roleEnum('role').notNull(),
+});
+
+export const categories = pgTable('categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull().unique(),
+});
+
+// Cartões pertencem ao dono; o membro usa sempre os cartões do dono.
+export const paymentMethods = pgTable('payment_methods', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+});
+
+export const installmentPlans = pgTable('installment_plans', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  description: text('description').notNull(),
+  installmentAmount: numeric('installment_amount', { precision: 12, scale: 2 }).notNull(),
+  totalInstallments: integer('total_installments').notNull(),
+  firstMonth: date('first_month', { mode: 'string' }).notNull(),
+  categoryId: uuid('category_id').notNull().references(() => categories.id),
+  paymentMethodId: uuid('payment_method_id').notNull().references(() => paymentMethods.id),
+});
+
+export const recurringItems = pgTable('recurring_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  description: text('description').notNull(),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  startMonth: date('start_month', { mode: 'string' }).notNull(),
+  endMonth: date('end_month', { mode: 'string' }),
+  categoryId: uuid('category_id').notNull().references(() => categories.id),
+  paymentMethodId: uuid('payment_method_id').notNull().references(() => paymentMethods.id),
+});
+
+export const transactions = pgTable(
+  'transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    // user_id = quem fez a compra
+    userId: uuid('user_id').notNull().references(() => users.id),
+    description: text('description').notNull(),
+    amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+    referenceMonth: date('reference_month', { mode: 'string' }).notNull(),
+    kind: kindEnum('kind').notNull(),
+    installmentPlanId: uuid('installment_plan_id').references(() => installmentPlans.id, {
+      onDelete: 'cascade',
+    }),
+    installmentNumber: integer('installment_number'),
+    recurringItemId: uuid('recurring_item_id').references(() => recurringItems.id, {
+      onDelete: 'set null',
+    }),
+    categoryId: uuid('category_id').notNull().references(() => categories.id),
+    paymentMethodId: uuid('payment_method_id').notNull().references(() => paymentMethods.id),
+    // cobrança quitada na fatura
+    paid: boolean('paid').notNull().default(false),
+    // irmão já devolveu o valor ao dono (só faz sentido para compras do membro)
+    reimbursed: boolean('reimbursed').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('transactions_user_month_idx').on(t.userId, t.referenceMonth),
+    // idempotência do cron e das parcelas
+    uniqueIndex('transactions_recurring_month_uq')
+      .on(t.recurringItemId, t.referenceMonth)
+      .where(sql`${t.recurringItemId} is not null`),
+    uniqueIndex('transactions_plan_number_uq')
+      .on(t.installmentPlanId, t.installmentNumber)
+      .where(sql`${t.installmentPlanId} is not null`),
+  ],
+);

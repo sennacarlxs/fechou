@@ -1,0 +1,93 @@
+export type Role = 'owner' | 'member';
+export type Kind = 'avulso' | 'parcela' | 'recorrente';
+
+export interface UserDTO {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
+export interface NamedDTO {
+  id: string;
+  name: string;
+}
+
+export interface TransactionDTO {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: Role;
+  description: string;
+  amount: number;
+  referenceMonth: string;
+  kind: Kind;
+  installmentPlanId: string | null;
+  installmentNumber: number | null;
+  totalInstallments: number | null;
+  recurringItemId: string | null;
+  categoryId: string;
+  categoryName: string;
+  paymentMethodId: string;
+  paymentMethodName: string;
+  paid: boolean;
+  reimbursed: boolean;
+}
+
+export interface MonthResponse {
+  month: string;
+  transactions: TransactionDTO[];
+  totals: { total: number; paid: number; pending: number };
+  /** Só para o dono: quanto os membros devem neste mês (reimbursed = false). */
+  owed: { total: number; byUser: { userId: string; name: string; amount: number }[] } | null;
+}
+
+export interface PlanDTO {
+  id: string;
+  userId: string;
+  userName: string;
+  description: string;
+  installmentAmount: number;
+  totalInstallments: number;
+  firstMonth: string;
+  lastMonth: string;
+  categoryName: string;
+  paymentMethodName: string;
+  /** Parcela do mês corrente (0 = ainda não começou). */
+  currentInstallment: number;
+  /** Quanto falta pagar no total (parcelas ainda não marcadas como pagas). */
+  remaining: number;
+  /** Quantas parcelas ainda faltam pagar. */
+  remainingCount: number;
+}
+
+export interface RecurringDTO {
+  id: string;
+  userId: string;
+  description: string;
+  amount: number;
+  startMonth: string;
+  endMonth: string | null;
+  categoryId: string;
+  categoryName: string;
+  paymentMethodId: string;
+  paymentMethodName: string;
+}
+
+export interface KindTotals {
+  parcela: number;
+  recorrente: number;
+  avulso: number;
+}
+
+export interface ProjectionMonth {
+  month: string;
+  mine: KindTotals;
+  others: KindTotals;
+  total: number;
+  endingPlans: { id: string; description: string; userName: string }[];
+}
+
+export interface ProjectionResponse {
+  months: ProjectionMonth[];
+}

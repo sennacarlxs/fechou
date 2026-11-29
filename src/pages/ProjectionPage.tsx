@@ -1,0 +1,112 @@
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useProjection } from '../lib/queries';
+import { errorMessage } from '../lib/api';
+import { formatBRL } from '../lib/format';
+import { monthLabelShort } from '../../shared/months';
+
+// Tons escuros = meu; tons claros = do meu irmão (mesmo matiz por tipo).
+const SERIES = [
+  { key: 'mineParcela', name: 'Parcelas (eu)', color: '#047857' },
+  { key: 'mineRecorrente', name: 'Recorrentes (eu)', color: '#1d4ed8' },
+  { key: 'mineAvulso', name: 'Avulsos (eu)', color: '#b45309' },
+  { key: 'othersParcela', name: 'Parcelas (irmão)', color: '#6ee7b7' },
+  { key: 'othersRecorrente', name: 'Recorrentes (irmão)', color: '#93c5fd' },
+  { key: 'othersAvulso', name: 'Avulsos (irmão)', color: '#fcd34d' },
+] as const;
+
+export function ProjectionPage() {
+  const { data, isLoading, error } = useProjection();
+  if (error) return <p className="card text-red-600">{errorMessage(error)}</p>;
+  if (isLoading || !data) return <p className="text-center text-slate-500">Carregando…</p>;
+
+  const rows = data.months.map((m) => ({
+    month: m.month,
+    label: monthLabelShort(m.month).replace(/\/20/, '/'),
+    mineParcela: m.mine.parcela,
+    mineRecorrente: m.mine.recorrente,
+    mineAvulso: m.mine.avulso,
+    othersParcela: m.others.parcela,
+    othersRecorrente: m.others.recorrente,
+    othersAvulso: m.others.avulso,
+    total: m.total,
+    ending: m.endingPlans.length,
+  }));
+  const endings = data.months.filter((m) => m.endingPlans.length > 0);
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-lg font-bold">Projeção dos próximos 12 meses</h1>
+      <div className="card">
+        <div className="h-80">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={rows} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
+              <XAxis
+                dataKey="label"
+                fontSize={11}
+                tickLine={false}
+                tick={({ x, y, payload, index }) => (
+                  <text x={x} y={y + 12} textAnchor="middle" fontSize={11} fill={rows[index].ending ? '#e11d48' : '#64748b'} fontWeight={rows[index].ending ? 700 : 400}>
+                    {payload.value}
+                    {rows[index].ending ? ' ●' : ''}
+                  </text>
+                )}
+              />
+              <YAxis fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v)}`} />
+              <Tooltip
+                formatter={(v: number, name: string) => [formatBRL(v), name]}
+                labelFormatter={(_, p) => {
+                  const r = p?.[0]?.payload;
+                  return r ? `${monthLabelShort(r.month)} — total ${formatBRL(r.total)}` : '';
+                }}
+                contentStyle={{ borderRadius: 12 }}
+              />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              {SERIES.map((s) => (
+                <Bar key={s.key} dataKey={s.key} name={s.name} stackId="a" fill={s.color} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          <span className="text-rose-600">●</span> mês em que algum parcelamento termina. Recorrentes de meses futuros são projetadas a partir das assinaturas ativas.
+        </p>
+      </div>
+
+      <section className="card">
+        <h2 className="mb-2 font-semibold">Parcelas que terminam</h2>
+        {endings.length === 0 ? (
+          <p className="text-sm text-slate-500">Nenhum parcelamento termina nos próximos 12 meses.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {endings.map((m) => (
+              <li key={m.month} className="flex flex-wrap items-baseline gap-x-2">
+                <strong className="w-20 shrink-0">{monthLabelShort(m.month)}</strong>
+                <span>{m.endingPlans.map((p) => p.description).join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th className="py-1 font-medium">Mês</th>
+              <th className="py-1 text-right font-medium">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.months.map((m) => (
+              <tr key={m.month} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="py-1.5">{monthLabelShort(m.month)}</td>
+                <td className="py-1.5 text-right font-semibold tabular-nums">{formatBRL(m.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
