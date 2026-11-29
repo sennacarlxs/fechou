@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getDb } from './db';
 import { users } from './schema';
@@ -9,7 +9,7 @@ import type { Role } from '../../shared/types';
 export interface SessionUser {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   role: Role;
 }
 
@@ -79,7 +79,7 @@ export async function getSessionUser(req: VercelRequest): Promise<SessionUser | 
   const rows = await getDb()
     .select({ id: users.id, name: users.name, email: users.email, role: users.role })
     .from(users)
-    .where(eq(users.id, uid))
+    .where(and(eq(users.id, uid), isNotNull(users.passwordHash)))
     .limit(1);
   return rows[0] ?? null;
 }

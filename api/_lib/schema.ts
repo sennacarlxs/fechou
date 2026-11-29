@@ -19,8 +19,9 @@ export const kindEnum = pgEnum('transaction_kind', ['avulso', 'parcela', 'recorr
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  // Pessoas só para controle (sem acesso ao app) não têm e-mail nem senha.
+  email: text('email').unique(),
+  passwordHash: text('password_hash'),
   role: roleEnum('role').notNull(),
 });
 
@@ -112,6 +113,19 @@ export const incomeEntries = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('income_user_month_idx').on(t.userId, t.referenceMonth)],
+);
+
+// Valor da fatura como aparece no app do banco, para comparar com o total lançado no Fechou.
+export const cardInvoices = pgTable(
+  'card_invoices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    referenceMonth: date('reference_month', { mode: 'string' }).notNull(),
+    amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('card_invoices_user_month_uq').on(t.userId, t.referenceMonth)],
 );
 
 // Valores investidos no mês.

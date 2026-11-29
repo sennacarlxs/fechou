@@ -4,7 +4,8 @@ export type Kind = 'avulso' | 'parcela' | 'recorrente';
 export interface UserDTO {
   id: string;
   name: string;
-  email: string;
+  /** Vazio quando a pessoa é só de controle (sem acesso ao app). */
+  email: string | null;
   role: Role;
 }
 

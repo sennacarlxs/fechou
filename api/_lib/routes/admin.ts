@@ -82,7 +82,12 @@ export const adminRoutes: Route[] = [
       const input = parse(createUserSchema, body);
       const [user] = await getDb()
         .insert(users)
-        .values({ name: input.name, email: input.email, role: input.role, passwordHash: await hashPassword(input.password) })
+        .values({
+          name: input.name,
+          email: input.email ?? null,
+          role: input.role,
+          passwordHash: input.password ? await hashPassword(input.password) : null,
+        })
         .returning(publicUser);
       return { user };
     },
@@ -95,6 +100,15 @@ export const adminRoutes: Route[] = [
       const input = parse(updateUserSchema, body);
       if (params.id === user.id && input.role && input.role !== 'owner' && (await ownerCount()) <= 1) {
         throw new HttpError(400, 'Precisa existir ao menos um dono');
+      }
+      const [current] = await getDb().select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, params.id)).limit(1);
+      if (!current) throw new HttpError(404, 'Usuário não encontrado');
+      // Quem ainda não tem acesso precisa de e-mail e senha juntos; e quem tem acesso não perde a senha.
+      if (!current.passwordHash && Boolean(input.email) !== Boolean(input.password)) {
+        throw new HttpError(400, 'Para dar acesso, informe e-mail e senha.');
+      }
+      if (!current.passwordHash && input.role === 'owner' && !input.password) {
+        throw new HttpError(400, 'O dono precisa de e-mail e senha.');
       }
       const set: Partial<typeof users.$inferInsert> = {};
       if (input.name !== undefined) set.name = input.name;

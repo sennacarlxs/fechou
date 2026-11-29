@@ -10,6 +10,7 @@ import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
 import { InvoiceDates } from '../components/InvoiceDates';
 import { LeftoverCard } from '../components/LeftoverCard';
+import { CardCompare } from '../components/CardCompare';
 import { TransactionGroups } from '../components/TransactionGroups';
 import { ExportButtons } from '../components/ExportButtons';
 import { ErrorNote, Modal, Segmented } from '../components/ui';
@@ -113,6 +114,7 @@ export function MonthPage() {
             </p>
           )}
           <InvoiceDates month={month} />
+          <CardCompare month={month} />
           <LeftoverCard month={month} />
 
           {person !== 'me' && data.owed && data.owed.byUser.length > 0 && (

@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApiMutation, useMoney } from '../lib/queries';
 import { formatBRL, parseMoney } from '../lib/format';
-import { currentMonth } from '../../shared/months';
+import { invoiceMonth } from '../../shared/months';
 import { ErrorNote, PageTitle } from '../components/ui';
 import { MonthPicker } from '../components/MonthPicker';
 import type { MoneyEntryDTO } from '../../shared/types';
@@ -107,7 +107,7 @@ function EntrySection({
 }
 
 export function MoneyPage() {
-  const [month, setMonth] = useState(currentMonth());
+  const [month, setMonth] = useState(invoiceMonth());
   const { data, error, isLoading } = useMoney(month);
   const copy = useApiMutation(() => api('/money/copy-previous', { method: 'POST', body: { month } }));
 
@@ -171,7 +171,7 @@ export function MoneyPage() {
 
           <section className="card p-4" aria-label="Gastos por origem">
             <h2 className="font-semibold">Gastos por origem</h2>
-            <p className="mt-0.5 text-sm text-muted">Seus gastos do mês: cartão, Pix, débito e outros.</p>
+            <p className="mt-0.5 text-sm text-muted">Seus gastos do mês: cartão, débito/Pix e outros.</p>
             {data.spentByOrigin.length === 0 ? (
               <p className="mt-3 text-sm text-muted">Nenhum gasto neste mês.</p>
             ) : (

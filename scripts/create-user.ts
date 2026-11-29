@@ -25,6 +25,10 @@ async function main() {
     process.exit(1);
   }
   const { name, email, password, role } = parsed.data;
+  if (!email || !password) {
+    console.error('Informe --email e --password (pessoas sem acesso se cadastram no app, em Ajustes → Pessoas).');
+    process.exit(1);
+  }
   await getDb().insert(users).values({ name, email, role, passwordHash: await hashPassword(password) });
   console.log(`✔ Usuário ${email} (${role}) criado.`);
 }

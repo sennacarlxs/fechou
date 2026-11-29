@@ -35,7 +35,7 @@ export function AdminPage() {
           queryKey="payment-methods"
           useList={usePaymentMethods}
           noun="origem"
-          help={'De onde sai o pagamento: cartões, Pix, débito, empréstimo… Marque "de terceiros" nas origens que não são suas (ex.: empréstimo de outra pessoa): elas ficam fora das suas contas, a não ser que você filtre por elas.'}
+          help={'De onde sai o pagamento: cartões, débito/Pix, empréstimo… Marque "de terceiros" nas origens que não são suas (ex.: empréstimo de outra pessoa): elas ficam fora das suas contas, a não ser que você filtre por elas.'}
           thirdPartyToggle
         />
       )}
@@ -136,7 +136,9 @@ function UsersAdmin() {
 
   return (
     <div className="space-y-3">
-      <p className="px-1 text-sm text-muted">Quem pode entrar no app. Membros só veem e cadastram as próprias compras.</p>
+      <p className="px-1 text-sm text-muted">
+        Pessoas que usam o seu cartão. Com e-mail e senha, a pessoa entra no app e vê só as próprias compras. Sem e-mail e senha, ela fica só para o seu controle, sem acesso.
+      </p>
       <form
         className="card grid gap-3 p-4 sm:grid-cols-2"
         onSubmit={(e) => {
@@ -144,32 +146,44 @@ function UsersAdmin() {
           create.mutate(form, { onSuccess: () => setForm({ name: '', email: '', password: '', role: 'member' }) });
         }}
       >
-        <input className="input" placeholder="Nome" aria-label="Nome" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input className="input" type="email" placeholder="E-mail" aria-label="E-mail" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <input className="input" type="password" placeholder="Senha (mín. 8 caracteres)" aria-label="Senha" required minLength={8} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        <select className="input" aria-label="Papel" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'member' | 'owner' })}>
-          <option value="member">Membro</option>
-          <option value="owner">Dono</option>
-        </select>
-        <button className="btn sm:col-span-2" disabled={create.isPending}>Adicionar pessoa</button>
+        <input className="input sm:col-span-2" placeholder="Nome" aria-label="Nome" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className="input" type="email" placeholder="E-mail (opcional)" aria-label="E-mail" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <input className="input" type="password" placeholder="Senha, mín. 8 (opcional)" aria-label="Senha" minLength={8} required={Boolean(form.email)} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <button className="btn sm:col-span-2" disabled={create.isPending}>{form.email ? 'Adicionar com acesso' : 'Adicionar só para controle'}</button>
       </form>
       <ErrorNote error={create.error ?? update.error ?? remove.error} />
       <ul className="card divide-y divide-line overflow-hidden">
         {data?.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{u.name} <span className="chip ml-1">{u.role === 'owner' ? 'dono' : 'membro'}</span></p>
-              <p className="truncate text-sm text-muted">{u.email}</p>
+              <p className="font-medium">
+                {u.name} <span className="chip ml-1">{u.role === 'owner' ? 'dono' : u.email ? 'com acesso' : 'só controle'}</span>
+              </p>
+              <p className="truncate text-sm text-muted">{u.email ?? 'Sem acesso ao app'}</p>
             </div>
-            <button
-              className="btn-ghost !py-2"
-              onClick={() => {
-                const password = prompt(`Nova senha para ${u.name} (mín. 8 caracteres):`);
-                if (password) update.mutate({ id: u.id, body: { password } });
-              }}
-            >
-              Redefinir senha
-            </button>
+            {u.email ? (
+              <button
+                className="btn-ghost !py-2"
+                onClick={() => {
+                  const password = prompt(`Nova senha para ${u.name} (mín. 8 caracteres):`);
+                  if (password) update.mutate({ id: u.id, body: { password } });
+                }}
+              >
+                Redefinir senha
+              </button>
+            ) : (
+              <button
+                className="btn-ghost !py-2"
+                onClick={() => {
+                  const email = prompt(`E-mail de ${u.name} para dar acesso:`);
+                  if (!email) return;
+                  const password = prompt(`Senha para ${u.name} (mín. 8 caracteres):`);
+                  if (password) update.mutate({ id: u.id, body: { email, password } });
+                }}
+              >
+                Dar acesso
+              </button>
+            )}
             {u.id !== me!.id && (
               <button className="icon-btn hover:!text-danger" aria-label={`Excluir ${u.name}`} onClick={() => confirm(`Excluir ${u.name}? Só é possível se não tiver lançamentos.`) && remove.mutate(u.id)}><Trash2 size={16} /></button>
             )}

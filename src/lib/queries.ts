@@ -16,6 +16,9 @@ export const useMonth = (month: string, userId: string) =>
     queryFn: () => api<MonthResponse>(`/month?month=${month}&userId=${userId}`),
   });
 
+export const useCardInvoice = (month: string) =>
+  useQuery({ queryKey: ['card-invoice', month], queryFn: () => api<{ amount: number | null }>(`/card-invoice?month=${month}`) });
+
 export const useMoney = (month: string) =>
   useQuery({ queryKey: ['money', month], queryFn: () => api<MoneyResponse>(`/money?month=${month}`) });
 

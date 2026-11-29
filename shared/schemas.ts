@@ -114,12 +114,22 @@ export const patchNameSchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
 
-export const createUserSchema = z.object({
-  name: text(80),
-  email: z.string().trim().toLowerCase().email('E-mail inválido'),
-  password: z.string().min(8, 'A senha precisa de ao menos 8 caracteres').max(200),
-  role: z.enum(['owner', 'member']).default('member'),
-});
+// Vazio vira "não informado": e-mail e senha são opcionais (pessoa só de controle, sem acesso).
+const optionalText = <T extends z.ZodTypeAny>(inner: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), inner.optional());
+
+export const createUserSchema = z
+  .object({
+    name: text(80),
+    email: optionalText(z.string().trim().toLowerCase().email('E-mail inválido')),
+    password: optionalText(z.string().min(8, 'A senha precisa de ao menos 8 caracteres').max(200)),
+    role: z.enum(['owner', 'member']).default('member'),
+  })
+  .refine((v) => Boolean(v.email) === Boolean(v.password), {
+    message: 'Para dar acesso, informe e-mail e senha. Para só controlar, deixe os dois em branco.',
+    path: ['email'],
+  })
+  .refine((v) => v.role !== 'owner' || Boolean(v.email), { message: 'O dono precisa de e-mail e senha.', path: ['role'] });
 
 export const updateUserSchema = z
   .object({
@@ -148,3 +158,5 @@ export const patchMoneyEntrySchema = z
   .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar');
 
 export const copyMoneySchema = z.object({ month: monthSchema });
+
+export const cardInvoiceSchema = z.object({ month: monthSchema, amount: moneySchema });

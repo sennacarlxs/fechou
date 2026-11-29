@@ -1,10 +1,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../db';
-import { incomeEntries, investments, paymentMethods, transactions } from '../schema';
+import { cardInvoices, incomeEntries, investments, paymentMethods, transactions } from '../schema';
 import { HttpError, parse, type Route } from '../http';
 import { num } from '../queries';
 import { addMonths, invoiceMonth } from '../../../shared/months';
-import { copyMoneySchema, monthSchema, moneyEntrySchema, patchMoneyEntrySchema } from '../../../shared/schemas';
+import { cardInvoiceSchema, copyMoneySchema, monthSchema, moneyEntrySchema, patchMoneyEntrySchema } from '../../../shared/schemas';
 import type { MoneyEntryDTO, MoneyResponse } from '../../../shared/types';
 
 // Salário e investimentos são pessoais do dono: todas as rotas daqui são 'owner'.
@@ -104,6 +104,46 @@ const entryRoutes = (kind: keyof typeof tables, path: string, label: string): Ro
 };
 
 export const moneyRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/card-invoice',
+    auth: 'owner',
+    async handler({ user, query }) {
+      const month = parse(monthSchema, query.get('month') ?? invoiceMonth());
+      const [row] = await getDb()
+        .select({ amount: cardInvoices.amount })
+        .from(cardInvoices)
+        .where(and(eq(cardInvoices.userId, user.id), eq(cardInvoices.referenceMonth, month)))
+        .limit(1);
+      return { amount: row ? num(row.amount) : null };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/card-invoice',
+    auth: 'owner',
+    async handler({ user, body }) {
+      const { month, amount } = parse(cardInvoiceSchema, body);
+      await getDb()
+        .insert(cardInvoices)
+        .values({ userId: user.id, referenceMonth: month, amount: amount.toFixed(2) })
+        .onConflictDoUpdate({
+          target: [cardInvoices.userId, cardInvoices.referenceMonth],
+          set: { amount: amount.toFixed(2), updatedAt: sql`now()` },
+        });
+      return { ok: true };
+    },
+  },
+  {
+    method: 'DELETE',
+    path: '/card-invoice',
+    auth: 'owner',
+    async handler({ user, query }) {
+      const month = parse(monthSchema, query.get('month') ?? '');
+      await getDb().delete(cardInvoices).where(and(eq(cardInvoices.userId, user.id), eq(cardInvoices.referenceMonth, month)));
+      return { ok: true };
+    },
+  },
   {
     method: 'GET',
     path: '/money',
