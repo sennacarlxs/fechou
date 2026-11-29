@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useIsFetching, useIsMutating } from '@tanstack/react-query';
-import { BarChart3, CalendarDays, Home, Layers, LogOut, Moon, PlusCircle, Settings, Sun, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Check, Home, Layers, LogOut, Moon, PlusCircle, Settings, Sun, Wallet } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/theme';
 import { useCategories, usePaymentMethods, useUsers } from '../lib/queries';
@@ -41,8 +41,13 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen pb-24 md:pb-10">
       <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          <span className="text-lg font-bold tracking-tight">Fechou</span>
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-4">
+          <span className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-primary" aria-hidden>
+              <Check size={20} strokeWidth={3.2} />
+            </span>
+            Fechou
+          </span>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Principal">
             {items.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} className={top}>
@@ -50,8 +55,8 @@ export function Layout({ children }: { children: ReactNode }) {
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-1">
-            <span className="mr-1 hidden text-sm text-muted sm:inline">{user?.name}</span>
+          <div className="flex items-center gap-2">
+            <span className="mr-1 hidden rounded-full border border-line px-3 py-1 text-sm text-muted sm:inline">{user?.name}</span>
             <button className="icon-btn" onClick={toggle} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'}>
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
@@ -71,7 +76,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="h-full w-1/3 bg-accent" style={{ animation: 'busy-bar 1s ease-in-out infinite' }} />
       </div>
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-4xl space-y-6 px-5 py-7">{children}</main>
 
       <nav
         aria-label="Principal"

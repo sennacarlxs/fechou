@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CreditCard } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApiMutation, useCardInvoice, useMonth } from '../lib/queries';
 import { formatBRL, parseMoney, sumMoney } from '../lib/format';
-import { ErrorNote } from './ui';
+import { Collapsible, ErrorNote } from './ui';
 
 /** Compara a fatura do app do banco com o que está lançado no Fechou (só compras no cartão, de todas as pessoas). */
-export function CardCompare({ month }: { month: string }) {
+export function CardCompare({ month, bare }: { month: string; bare?: boolean }) {
   const invoice = useCardInvoice(month);
   const all = useMonth(month, 'all');
   const [value, setValue] = useState('');
@@ -24,10 +23,13 @@ export function CardCompare({ month }: { month: string }) {
   const clear = useApiMutation(() => api(`/card-invoice?month=${month}`, { method: 'DELETE' }), ['card-invoice']);
 
   // Cartão = origens com "cart" no nome (ex.: "Cartão de crédito"); Débito/Pix e empréstimos ficam de fora.
-  const inFechou = useMemo(
-    () => sumMoney((all.data?.transactions ?? []).filter((t) => /cart/i.test(t.paymentMethodName)).map((t) => t.amount)),
-    [all.data],
-  );
+  const cardTx = useMemo(() => (all.data?.transactions ?? []).filter((t) => /cart/i.test(t.paymentMethodName)), [all.data]);
+  const inFechou = useMemo(() => sumMoney(cardTx.map((t) => t.amount)), [cardTx]);
+  const byOrigin = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of cardTx) m.set(t.paymentMethodName, (m.get(t.paymentMethodName) ?? 0) + Math.round(t.amount * 100));
+    return [...m.entries()].map(([name, cents]) => ({ name, total: cents / 100 }));
+  }, [cardTx]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -39,16 +41,19 @@ export function CardCompare({ month }: { month: string }) {
 
   const diff = saved === null ? 0 : Math.round((saved - inFechou) * 100) / 100;
   const showForm = saved === null || editing;
+  const hint =
+    saved === null ? (
+      <span className="text-muted">Informar valor</span>
+    ) : diff === 0 ? (
+      <span className="font-semibold text-ok">Bateu</span>
+    ) : (
+      <span className="font-semibold text-warn">Diferença {formatBRL(Math.abs(diff))}</span>
+    );
 
   return (
-    <section className="card p-4" aria-label="Fatura do cartão">
-      <div className="flex items-center gap-2">
-        <CreditCard size={18} className="text-muted" aria-hidden />
-        <h2 className="font-semibold">Conferir com o cartão</h2>
-      </div>
-
+    <Collapsible title="Conferir com o cartão" bare={bare} hint={hint}>
       {showForm ? (
-        <form onSubmit={submit} className="mt-3 space-y-2">
+        <form onSubmit={submit} className="space-y-2">
           <label className="label" htmlFor="card-invoice">Valor da fatura no app do banco (R$)</label>
           <div className="flex gap-2">
             <input
@@ -69,7 +74,7 @@ export function CardCompare({ month }: { month: string }) {
         </form>
       ) : (
         <>
-          <dl className="mt-3 grid grid-cols-2 gap-3">
+          <dl className="grid grid-cols-2 gap-3">
             <div>
               <dt className="text-sm text-muted">No cartão (banco)</dt>
               <dd className="mt-0.5 text-lg font-semibold">{formatBRL(saved ?? 0)}</dd>
@@ -99,7 +104,12 @@ export function CardCompare({ month }: { month: string }) {
           </div>
         </>
       )}
+      {byOrigin.length > 0 && (
+        <p className="mt-3 text-xs text-muted">
+          Somando só cartão: {byOrigin.map((o) => `${o.name} ${formatBRL(o.total)}`).join(' · ')}. Débito/Pix e empréstimos não entram.
+        </p>
+      )}
       <ErrorNote error={save.error ?? clear.error ?? invoice.error} />
-    </section>
+    </Collapsible>
   );
 }

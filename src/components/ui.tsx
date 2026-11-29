@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import { errorMessage } from '../lib/api';
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -79,6 +79,83 @@ export function PageTitle({ children, aside }: { children: ReactNode; aside?: Re
     <div className="flex items-center justify-between gap-3">
       <h1 className="text-xl font-semibold tracking-tight">{children}</h1>
       {aside}
+    </div>
+  );
+}
+
+/** Bloco que abre e fecha. O título e um resumo ficam sempre visíveis, para a tela não ficar cheia. */
+export function Collapsible({
+  title,
+  hint,
+  defaultOpen = false,
+  bare = false,
+  children,
+}: {
+  title: string;
+  hint?: ReactNode;
+  defaultOpen?: boolean;
+  bare?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  if (bare)
+    return (
+      <div aria-label={title}>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <span className="font-semibold">{title}</span>
+          <span className="text-base">{hint}</span>
+        </div>
+        {children}
+      </div>
+    );
+  return (
+    <section className="card overflow-hidden" aria-label={title}>
+      <button
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        <span className="font-semibold">{title}</span>
+        <span className="flex items-center gap-2 text-sm">
+          {hint}
+          <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+        </span>
+      </button>
+      {open && <div className="border-t border-line px-4 pb-4 pt-3">{children}</div>}
+    </section>
+  );
+}
+
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Compara sem ligar para acento ou maiúscula; cada palavra digitada precisa aparecer no texto. */
+export function matchesSearch(text: string, query: string): boolean {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const target = plain(text);
+  return words.every((w) => target.includes(w));
+}
+
+/** Campo de busca: o resultado aparece enquanto a pessoa digita. */
+export function SearchInput({ value, onChange, placeholder = 'Buscar' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <div className="relative">
+      <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+      <input
+        className="input !pl-10 !pr-10"
+        type="search"
+        inputMode="search"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
+      {value && (
+        <button className="icon-btn absolute right-1 top-1/2 !h-8 !w-8 -translate-y-1/2" onClick={() => onChange('')} aria-label="Limpar busca">
+          <X size={16} />
+        </button>
+      )}
     </div>
   );
 }

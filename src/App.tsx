@@ -1,4 +1,5 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import type { Role } from '../shared/types';
 import { Layout } from './components/Layout';
@@ -34,7 +35,28 @@ function HomeRedirect() {
   return <Navigate to={user?.role === 'owner' ? '/mes' : '/minha-home'} replace />;
 }
 
+const TITLES: Record<string, string> = {
+  '/login': 'Entrar',
+  '/mes': 'Mês',
+  '/salario': 'Salário',
+  '/projecao': 'Projeção',
+  '/nova': 'Nova despesa',
+  '/parcelamentos': 'Parcelas',
+  '/admin': 'Ajustes',
+  '/minha-home': 'Início',
+};
+
+// Título da aba do navegador: "Fechou - Salário".
+function useDocumentTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = TITLES[pathname.replace(/\/+$/, '') || '/'];
+    document.title = page ? `Fechou - ${page}` : 'Fechou';
+  }, [pathname]);
+}
+
 export function App() {
+  useDocumentTitle();
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

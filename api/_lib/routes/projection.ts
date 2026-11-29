@@ -76,12 +76,13 @@ export async function getProjection(start: string, count = 12): Promise<Projecti
       id: installmentPlans.id,
       description: installmentPlans.description,
       userName: users.name,
+      userRole: users.role,
       lastMonth: sql<string>`to_char(max(${transactions.referenceMonth}), 'YYYY-MM-DD')`,
     })
     .from(installmentPlans)
     .innerJoin(users, eq(installmentPlans.userId, users.id))
     .innerJoin(transactions, eq(transactions.installmentPlanId, installmentPlans.id))
-    .groupBy(installmentPlans.id, installmentPlans.description, users.name);
+    .groupBy(installmentPlans.id, installmentPlans.description, users.name, users.role);
 
   return months.map((month) => {
     const { mine, others } = acc.get(month)!;
@@ -98,7 +99,7 @@ export async function getProjection(start: string, count = 12): Promise<Projecti
       total,
       endingPlans: endings
         .filter((e) => e.lastMonth === month)
-        .map((e) => ({ id: e.id, description: e.description, userName: e.userName })),
+        .map((e) => ({ id: e.id, description: e.description, userName: e.userName, userRole: e.userRole })),
     };
   });
 }

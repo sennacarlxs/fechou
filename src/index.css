@@ -93,3 +93,9 @@
     @apply grid h-9 w-9 place-items-center rounded-lg text-muted transition hover:bg-raised hover:text-ink;
   }
 }
+
+/* O campo de busca já tem o próprio botão de limpar. */
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+  display: none;
+}

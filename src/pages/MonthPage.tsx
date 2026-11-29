@@ -9,11 +9,10 @@ import { invoiceMonth, monthLabelLong } from '../../shared/months';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
 import { InvoiceDates } from '../components/InvoiceDates';
-import { LeftoverCard } from '../components/LeftoverCard';
-import { CardCompare } from '../components/CardCompare';
+import { Insights } from '../components/Insights';
 import { TransactionGroups } from '../components/TransactionGroups';
 import { ExportButtons } from '../components/ExportButtons';
-import { ErrorNote, Modal, Segmented } from '../components/ui';
+import { ErrorNote, matchesSearch, Modal, SearchInput, Segmented } from '../components/ui';
 import type { TransactionDTO } from '../../shared/types';
 
 type Status = 'all' | 'open' | 'paid';
@@ -26,6 +25,7 @@ export function MonthPage() {
   const [status, setStatus] = useState<Status>('all');
   const [resetOpen, setResetOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [search, setSearch] = useState('');
 
   const users = useUsers(true);
   const origins = usePaymentMethods();
@@ -50,9 +50,10 @@ export function MonthPage() {
       (data?.transactions ?? []).filter(
         (t) =>
           (origin === 'all' ? !t.paymentMethodThirdParty : t.paymentMethodId === origin) &&
-          (status === 'all' || (status === 'paid') === t.paid),
+          (status === 'all' || (status === 'paid') === t.paid) &&
+          matchesSearch(`${t.description} ${t.categoryName} ${t.userName}`, search),
       ),
-    [data, origin, status],
+    [data, origin, status, search],
   );
   const hiddenThirdParty = origin === 'all' ? (data?.transactions ?? []).filter((t) => t.paymentMethodThirdParty).length : 0;
   const total = sumMoney(visible.map((t) => t.amount));
@@ -74,7 +75,12 @@ export function MonthPage() {
 
   return (
     <>
-      <MonthPicker month={month} onChange={setMonth} />
+      <div className="space-y-2">
+        <MonthPicker month={month} onChange={setMonth} />
+        <InvoiceDates month={month} />
+      </div>
+
+      <SearchInput value={search} onChange={setSearch} placeholder="Buscar nas cobranças do mês" />
 
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn-ghost" onClick={() => setFiltersOpen(true)}>
@@ -100,6 +106,9 @@ export function MonthPage() {
             Limpar
           </button>
         )}
+        <Link to="/nova" className="btn ml-auto">
+          <Plus size={16} /> Nova despesa
+        </Link>
       </div>
 
       <ErrorNote error={error} />
@@ -113,9 +122,7 @@ export function MonthPage() {
               {hiddenThirdParty} {hiddenThirdParty === 1 ? 'lançamento de terceiros está' : 'lançamentos de terceiros estão'} fora das suas contas. Para ver, use Filtros → Origem.
             </p>
           )}
-          <InvoiceDates month={month} />
-          <CardCompare month={month} />
-          <LeftoverCard month={month} />
+          <Insights month={month} />
 
           {person !== 'me' && data.owed && data.owed.byUser.length > 0 && (
             <div className="space-y-2">
@@ -137,7 +144,15 @@ export function MonthPage() {
             <p className="card px-4 py-3 text-sm text-ok">Tudo que foi comprado por outras pessoas neste mês já foi devolvido.</p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <TransactionGroups
+            transactions={visible}
+            isOwner
+            currentUserId={user!.id}
+            showOrigin={hasManyOrigins}
+            emptyText={data.transactions.length ? 'Nada com essa busca ou filtros.' : `Nenhuma cobrança em ${monthLabelLong(month)}.`}
+          />
+
+          <div className="pt-1">
             <ExportButtons
               input={{
                 month,
@@ -146,18 +161,7 @@ export function MonthPage() {
                 owed: (data.owed?.byUser ?? []).map((o) => ({ name: o.name, amount: o.amount })),
               }}
             />
-            <Link to="/nova" className="btn">
-              <Plus size={16} /> Nova despesa
-            </Link>
           </div>
-
-          <TransactionGroups
-            transactions={visible}
-            isOwner
-            currentUserId={user!.id}
-            showOrigin={hasManyOrigins}
-            emptyText={data.transactions.length ? 'Nada com esses filtros.' : `Nenhuma cobrança em ${monthLabelLong(month)}.`}
-          />
 
           {data.transactions.length > 0 && (
             <section className="card border-danger/30 p-4" aria-label="Refazer o mês">

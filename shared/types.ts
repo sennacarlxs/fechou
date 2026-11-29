@@ -95,7 +95,7 @@ export interface ProjectionMonth {
   mine: KindTotals;
   others: KindTotals;
   total: number;
-  endingPlans: { id: string; description: string; userName: string }[];
+  endingPlans: { id: string; description: string; userName: string; userRole: Role }[];
 }
 
 export interface ProjectionResponse {

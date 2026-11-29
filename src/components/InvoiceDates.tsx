@@ -24,14 +24,12 @@ export function InvoiceDates({ month }: { month: string }) {
   else status = 'Fatura anterior';
 
   return (
-    <div className="card flex items-center gap-3 px-4 py-3" aria-label="Datas da fatura">
-      <CalendarClock size={20} className="shrink-0 text-muted" aria-hidden />
-      <div className="min-w-0 flex-1 text-sm">
-        <p>
-          Fecha dia <strong>{two(CLOSING_DAY)}/{mm}</strong> · Vence dia <strong>{two(DUE_DAY)}/{mm}</strong>
-        </p>
-      </div>
-      <span className="shrink-0 text-sm text-muted">{status}</span>
-    </div>
+    <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-sm text-muted" aria-label="Datas da fatura">
+      <CalendarClock size={16} className="shrink-0" aria-hidden />
+      <span>
+        Fecha <strong className="font-medium text-ink">{two(CLOSING_DAY)}/{mm}</strong> · Vence <strong className="font-medium text-ink">{two(DUE_DAY)}/{mm}</strong>
+      </span>
+      <span>· {status}</span>
+    </p>
   );
 }

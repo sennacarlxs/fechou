@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { FastForward, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useApiMutation, usePaymentMethods, usePlans } from '../lib/queries';
+import { useApiMutation, usePaymentMethods, usePlans, useUsers } from '../lib/queries';
 import { apiToMonthInput, formatBRL, monthInputToApi, parseMoney, sumMoney } from '../lib/format';
 import { invoiceMonth, monthLabelShort } from '../../shared/months';
-import { ErrorNote, Modal, PageTitle, Segmented } from '../components/ui';
+import { ErrorNote, matchesSearch, Modal, PageTitle, SearchInput, Segmented } from '../components/ui';
 import { EditPlanModal } from '../components/TransactionModals';
 import type { PlanDTO } from '../../shared/types';
 
@@ -88,14 +88,27 @@ export function PlansPage() {
   const owner = user?.role === 'owner';
   const { data, isLoading, error } = usePlans('all');
   const origins = usePaymentMethods();
+  const users = useUsers(owner);
   const [origin, setOrigin] = useState('all');
+  const [person, setPerson] = useState('me');
+  const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<PlanDTO | null>(null);
   const [deleting, setDeleting] = useState<PlanDTO | null>(null);
   const [advancing, setAdvancing] = useState<PlanDTO | null>(null);
   const remove = useApiMutation((id: string) => api(`/installment-plans/${id}`, { method: 'DELETE' }));
 
   const hasManyOrigins = (origins.data?.length ?? 0) > 1;
-  const list = (data ?? []).filter((p) => origin === 'all' || p.paymentMethodId === origin);
+  const personOptions = [
+    { value: 'me', label: 'Eu' },
+    { value: 'all', label: 'Todos' },
+    ...(users.data ?? []).filter((u) => u.id !== user?.id).map((u) => ({ value: u.id, label: u.name })),
+  ];
+  const list = (data ?? []).filter(
+    (p) =>
+      (origin === 'all' || p.paymentMethodId === origin) &&
+      (!owner || person === 'all' || p.userId === (person === 'me' ? user!.id : person)) &&
+      matchesSearch(`${p.description} ${p.categoryName} ${p.userName}`, search),
+  );
   const total = sumMoney(list.map((p) => p.remaining));
 
   return (
@@ -111,6 +124,10 @@ export function PlansPage() {
       </PageTitle>
       <ErrorNote error={error} />
       {isLoading && <p className="py-8 text-center text-muted">Carregando…</p>}
+
+      <SearchInput value={search} onChange={setSearch} placeholder="Buscar parcelamento" />
+
+      {owner && personOptions.length > 2 && <Segmented label="Pessoa" value={person} onChange={setPerson} options={personOptions} />}
 
       {hasManyOrigins && (
         <Segmented
@@ -130,7 +147,7 @@ export function PlansPage() {
 
           {list.length === 0 && (
             <div className="card px-4 py-10 text-center">
-              <p className="font-medium">Nenhum parcelamento ativo.</p>
+              <p className="font-medium">{search.trim() ? 'Nenhum parcelamento com essa busca.' : 'Nenhum parcelamento ativo.'}</p>
               <p className="mt-1 text-sm text-muted">Compras parceladas e empréstimos aparecem aqui.</p>
             </div>
           )}
