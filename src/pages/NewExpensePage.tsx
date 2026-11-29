@@ -4,7 +4,7 @@ import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, useCategories, usePaymentMethods, useUsers } from '../lib/queries';
 import { apiToMonthInput, monthInputToApi, parseMoney } from '../lib/format';
-import { currentMonth } from '../../shared/months';
+import { invoiceMonth } from '../../shared/months';
 import { PageTitle, Segmented } from '../components/ui';
 import type { NamedDTO } from '../../shared/types';
 
@@ -29,7 +29,7 @@ export function NewExpensePage() {
   const [categoryId, setCategoryId] = useState('');
   const [originId, setOriginId] = useState('');
   const [person, setPerson] = useState(user!.id);
-  const [month, setMonth] = useState(apiToMonthInput(currentMonth()));
+  const [month, setMonth] = useState(apiToMonthInput(invoiceMonth()));
   const [total, setTotal] = useState('2');
   const [current, setCurrent] = useState('1');
   const [endMonth, setEndMonth] = useState('');

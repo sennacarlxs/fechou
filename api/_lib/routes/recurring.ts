@@ -5,7 +5,7 @@ import { HttpError, parse, type Route } from '../http';
 import { num } from '../queries';
 import { createRecurringItem } from '../generate';
 import { createRecurringSchema, patchRecurringSchema } from '../../../shared/schemas';
-import { currentMonth } from '../../../shared/months';
+import { invoiceMonth } from '../../../shared/months';
 import type { RecurringDTO } from '../../../shared/types';
 
 export async function listRecurring(): Promise<RecurringDTO[]> {
@@ -58,7 +58,7 @@ export const recurringRoutes: Route[] = [
           categoryId: input.categoryId,
           paymentMethodId: input.paymentMethodId,
         },
-        currentMonth(),
+        invoiceMonth(),
       );
       return { id };
     },

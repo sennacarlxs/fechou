@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { addMonths, currentMonth, monthLabelLong } from '../../shared/months';
+import { addMonths, invoiceMonth, monthLabelLong } from '../../shared/months';
 
 export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
-  const now = currentMonth();
+  const now = invoiceMonth();
   const long = monthLabelLong(month);
   const label = long.charAt(0).toUpperCase() + long.slice(1);
   return (
@@ -14,7 +14,7 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
         <h1 className="text-xl font-semibold tracking-tight">{label}</h1>
         {month !== now && (
           <button className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => onChange(now)}>
-            Voltar para o mês atual
+            Voltar para a fatura aberta
           </button>
         )}
       </div>

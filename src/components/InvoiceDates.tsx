@@ -1,31 +1,26 @@
 import { CalendarClock } from 'lucide-react';
-import { currentMonth, monthDiff } from '../../shared/months';
-
-// Fatura do cartão: fecha dia 4 e vence dia 11 do próprio mês de referência.
-export const CLOSING_DAY = 4;
-export const DUE_DAY = 11;
+import { CLOSING_DAY, DUE_DAY, invoiceMonth, monthDiff, todayParts } from '../../shared/months';
 
 const two = (n: number) => String(n).padStart(2, '0');
+const DAY_MS = 86_400_000;
 
-/** Hoje (dia do mês) no fuso de São Paulo. */
-function todayDay(): number {
-  const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', day: '2-digit' }).format(new Date());
-  return Number(d);
+/** Dias de hoje até o dia `day` do mês `month` ('YYYY-MM-01'). */
+function daysUntil(month: string, day: number): number {
+  const t = todayParts();
+  const [y, m] = month.split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, day) - Date.UTC(t.y, t.m - 1, t.d)) / DAY_MS);
 }
+
+const inDays = (n: number) => (n > 1 ? `em ${n} dias` : n === 1 ? 'amanhã' : 'hoje');
 
 export function InvoiceDates({ month }: { month: string }) {
   const mm = two(Number(month.slice(5, 7)));
-  const diff = monthDiff(currentMonth(), month);
-  const today = todayDay();
+  const diff = monthDiff(invoiceMonth(), month);
 
-  let status = '';
-  if (diff === 0) {
-    const left = DUE_DAY - today;
-    if (left > 1) status = `Vence em ${left} dias`;
-    else if (left === 1) status = 'Vence amanhã';
-    else if (left === 0) status = 'Vence hoje';
-    else status = 'Fatura vencida';
-  } else if (diff > 0) status = 'Fatura futura';
+  let status: string;
+  if (diff > 0) status = 'Fatura futura';
+  else if (diff === 0) status = `Aberta · fecha ${inDays(daysUntil(month, CLOSING_DAY))}`;
+  else if (diff === -1 && daysUntil(month, DUE_DAY) >= 0) status = `Fechada · vence ${inDays(daysUntil(month, DUE_DAY))}`;
   else status = 'Fatura anterior';
 
   return (

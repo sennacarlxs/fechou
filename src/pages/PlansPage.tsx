@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, usePaymentMethods, usePlans } from '../lib/queries';
 import { apiToMonthInput, formatBRL, monthInputToApi, parseMoney, sumMoney } from '../lib/format';
-import { currentMonth, monthLabelShort } from '../../shared/months';
+import { invoiceMonth, monthLabelShort } from '../../shared/months';
 import { ErrorNote, Modal, PageTitle, Segmented } from '../components/ui';
 import { EditPlanModal } from '../components/TransactionModals';
 import type { PlanDTO } from '../../shared/types';
@@ -182,7 +182,7 @@ function AdvanceModal({ plan, onClose }: { plan: PlanDTO; onClose: () => void })
   const max = futureCount(plan);
   const [count, setCount] = useState('1');
   const [amount, setAmount] = useState('');
-  const [month, setMonth] = useState(apiToMonthInput(currentMonth()));
+  const [month, setMonth] = useState(apiToMonthInput(invoiceMonth()));
   const [localError, setLocalError] = useState('');
   const n = Math.min(Math.max(parseInt(count, 10) || 0, 0), max);
   const full = Math.round(n * plan.installmentAmount * 100) / 100;

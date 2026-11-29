@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, useMonth, usePaymentMethods, useUsers } from '../lib/queries';
 import { formatBRL, sumMoney } from '../lib/format';
-import { currentMonth, monthLabelLong } from '../../shared/months';
+import { invoiceMonth, monthLabelLong } from '../../shared/months';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
 import { InvoiceDates } from '../components/InvoiceDates';
@@ -19,7 +19,7 @@ type Status = 'all' | 'open' | 'paid';
 
 export function MonthPage() {
   const { user } = useAuth();
-  const [month, setMonth] = useState(currentMonth());
+  const [month, setMonth] = useState(invoiceMonth());
   const [person, setPerson] = useState('me');
   const [origin, setOrigin] = useState('all');
   const [status, setStatus] = useState<Status>('all');

@@ -5,7 +5,7 @@ import { HttpError, parse, type Route } from '../http';
 import { num, resolveTargetUser, scopeUserId } from '../queries';
 import { createInstallmentPlan } from '../generate';
 import { advancePlanSchema, createPlanSchema, patchPlanSchema } from '../../../shared/schemas';
-import { currentMonth, monthDiff } from '../../../shared/months';
+import { invoiceMonth, monthDiff } from '../../../shared/months';
 import type { PlanDTO } from '../../../shared/types';
 
 export async function listPlans(userId: string | undefined, today: string): Promise<PlanDTO[]> {
@@ -55,7 +55,7 @@ export const planRoutes: Route[] = [
     path: '/installment-plans',
     auth: 'any',
     async handler({ user, query }) {
-      const today = currentMonth();
+      const today = invoiceMonth();
       const userId = scopeUserId(user, query.get('userId'));
       const all = await listPlans(userId, today);
       return { plans: all.filter((p) => p.lastMonth >= today) };
@@ -67,7 +67,7 @@ export const planRoutes: Route[] = [
     auth: 'any',
     async handler({ user, body }) {
       const input = parse(createPlanSchema, body);
-      const today = currentMonth();
+      const today = invoiceMonth();
       const userId = await resolveTargetUser(user, input.userId);
       const id = await createInstallmentPlan(
         getDb(),
@@ -135,7 +135,7 @@ export const planRoutes: Route[] = [
       const future = await db
         .select({ id: transactions.id })
         .from(transactions)
-        .where(and(eq(transactions.installmentPlanId, plan.id), gt(transactions.referenceMonth, currentMonth()), eq(transactions.paid, false)))
+        .where(and(eq(transactions.installmentPlanId, plan.id), gt(transactions.referenceMonth, invoiceMonth()), eq(transactions.paid, false)))
         .orderBy(desc(transactions.installmentNumber))
         .limit(input.count);
       if (input.count > future.length) {

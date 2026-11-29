@@ -4,7 +4,7 @@ import { installmentPlans, transactions, users } from '../schema';
 import { HttpError, parse, type Route } from '../http';
 import { cents, scopeUserId, selectTransactions, toTransactionDTO, num } from '../queries';
 import { monthSchema, reimburseSchema, resetMonthSchema } from '../../../shared/schemas';
-import { currentMonth } from '../../../shared/months';
+import { invoiceMonth } from '../../../shared/months';
 import type { MonthResponse } from '../../../shared/types';
 
 export async function getMonth(userId: string | undefined, month: string, isOwner: boolean): Promise<MonthResponse> {
@@ -50,7 +50,7 @@ export const monthRoutes: Route[] = [
     path: '/month',
     auth: 'any',
     async handler({ user, query }) {
-      const month = parse(monthSchema, query.get('month') ?? currentMonth());
+      const month = parse(monthSchema, query.get('month') ?? invoiceMonth());
       const userId = scopeUserId(user, query.get('userId'));
       return getMonth(userId, month, user.role === 'owner');
     },

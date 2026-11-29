@@ -3,7 +3,7 @@ import { getDb } from '../db';
 import { installmentPlans, recurringItems, transactions, users } from '../schema';
 import type { Route } from '../http';
 import { cents } from '../queries';
-import { addMonths, currentMonth } from '../../../shared/months';
+import { addMonths, invoiceMonth } from '../../../shared/months';
 import type { KindTotals, ProjectionMonth } from '../../../shared/types';
 
 const empty = (): KindTotals => ({ parcela: 0, recorrente: 0, avulso: 0 });
@@ -109,7 +109,7 @@ export const projectionRoutes: Route[] = [
     path: '/projection',
     auth: 'owner',
     async handler() {
-      return { months: await getProjection(currentMonth(), 12) };
+      return { months: await getProjection(invoiceMonth(), 12) };
     },
   },
 ];

@@ -24,6 +24,27 @@ export function currentMonth(now: Date = new Date(), tz: string = APP_TIMEZONE):
   return `${y}-${m}-01`;
 }
 
+/** Fatura do cartão: fecha dia 4 e vence dia 11 do mesmo mês da fatura. */
+export const CLOSING_DAY = 4;
+export const DUE_DAY = 11;
+
+/** Ano, mês e dia de hoje no fuso do app. */
+export function todayParts(now: Date = new Date(), tz: string = APP_TIMEZONE): { y: number; m: number; d: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  return { y: get('year'), m: get('month'), d: get('day') };
+}
+
+/**
+ * Mês da fatura aberta (a que recebe as compras de hoje). Como a fatura fecha no dia 4,
+ * do dia 4 em diante a fatura aberta já é a do mês seguinte (como no Nubank).
+ */
+export function invoiceMonth(now: Date = new Date(), tz: string = APP_TIMEZONE): string {
+  const { y, m, d } = todayParts(now, tz);
+  const base = `${y}-${String(m).padStart(2, '0')}-01`;
+  return d >= CLOSING_DAY ? addMonths(base, 1) : base;
+}
+
 const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 

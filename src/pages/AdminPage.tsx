@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApiMutation, useCategories, usePaymentMethods, useRecurring, useUsers } from '../lib/queries';
 import { formatBRL, parseMoney } from '../lib/format';
-import { addMonths, currentMonth, monthLabelShort } from '../../shared/months';
+import { addMonths, invoiceMonth, monthLabelShort } from '../../shared/months';
 import { ErrorNote, Modal, PageTitle, Segmented } from '../components/ui';
 import type { NamedDTO, RecurringDTO } from '../../shared/types';
 
@@ -183,7 +183,7 @@ function UsersAdmin() {
 function RecurringAdmin() {
   const { data } = useRecurring();
   const [editing, setEditing] = useState<RecurringDTO | null>(null);
-  const end = useApiMutation((id: string) => api(`/recurring-items/${id}`, { method: 'PATCH', body: { endMonth: addMonths(currentMonth(), -1) } }));
+  const end = useApiMutation((id: string) => api(`/recurring-items/${id}`, { method: 'PATCH', body: { endMonth: addMonths(invoiceMonth(), -1) } }));
   const remove = useApiMutation((id: string) => api(`/recurring-items/${id}`, { method: 'DELETE' }));
 
   return (
@@ -194,7 +194,7 @@ function RecurringAdmin() {
       <ErrorNote error={end.error ?? remove.error} />
       <ul className="card divide-y divide-line overflow-hidden">
         {data?.map((r) => {
-          const active = !r.endMonth || r.endMonth >= currentMonth();
+          const active = !r.endMonth || r.endMonth >= invoiceMonth();
           return (
             <li key={r.id} className={`flex flex-wrap items-center gap-2 px-4 py-3 ${active ? '' : 'opacity-60'}`}>
               <div className="min-w-0 flex-1">

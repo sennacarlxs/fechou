@@ -3,7 +3,7 @@ import { getDb } from '../db';
 import { incomeEntries, investments, paymentMethods, transactions } from '../schema';
 import { HttpError, parse, type Route } from '../http';
 import { num } from '../queries';
-import { addMonths, currentMonth } from '../../../shared/months';
+import { addMonths, invoiceMonth } from '../../../shared/months';
 import { copyMoneySchema, monthSchema, moneyEntrySchema, patchMoneyEntrySchema } from '../../../shared/schemas';
 import type { MoneyEntryDTO, MoneyResponse } from '../../../shared/types';
 
@@ -109,7 +109,7 @@ export const moneyRoutes: Route[] = [
     path: '/money',
     auth: 'owner',
     async handler({ user, query }) {
-      const month = parse(monthSchema, query.get('month') ?? currentMonth());
+      const month = parse(monthSchema, query.get('month') ?? invoiceMonth());
       return getMoney(user.id, month);
     },
   },

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useMonth, usePlans } from '../lib/queries';
-import { currentMonth } from '../../shared/months';
+import { invoiceMonth } from '../../shared/months';
 import { MonthPicker } from '../components/MonthPicker';
 import { Summary } from '../components/Summary';
 import { InvoiceDates } from '../components/InvoiceDates';
@@ -15,7 +15,7 @@ import { PlanCard } from './PlansPage';
 // Tudo aqui é filtrado no servidor para o próprio usuário.
 export function MemberHomePage() {
   const { user } = useAuth();
-  const [month, setMonth] = useState(currentMonth());
+  const [month, setMonth] = useState(invoiceMonth());
   const { data, isLoading, error } = useMonth(month, 'me');
   const plans = usePlans('me');
 
